@@ -161,6 +161,10 @@ test('E2.1 upgrade, append-only stock, retries, reservations and prepared batche
     assert.equal((await user(`/inventory/batches/${id}/operations`)).data.length,4);
     assert.equal((await user(`/inventory/batches/${id}/operations`,'POST',{idempotencyKey:'overuse',kind:'consume',fromLocation:'Freezer',quantity:'3',reason:'too much'})).status,409);
     assert.equal((await user(`/inventory/batches/${id}/operations`,'POST',{idempotencyKey:'invalid-time',kind:'consume',fromLocation:'Freezer',quantity:'1',reason:'bad date',occurredAt:'2026-02-30T10:00:00Z'})).status,400);
+    assert.equal((await user(`/inventory/batches/${id}/operations`,'POST',{idempotencyKey:'discard-part',kind:'discard',fromLocation:'Freezer',quantity:'2.5',reason:'discard'})).data.status,'available');
+    assert.equal((await user(`/inventory/batches/${id}/operations`,'POST',{idempotencyKey:'consume-rest',kind:'consume',fromLocation:'Fridge',quantity:'6',reason:'finish'})).data.status,'consumed');
+    const wasteBatch=await user('/inventory/batches','POST',{idempotencyKey:'batch-waste',name:'Synthetic sauce',actualYield:'1',unit:'g',preparedAt,source:'manual',location:'Fridge',storageMethod:'fridge',consumeBy:null,confidence:'exact',uncertainty:''});
+    assert.equal((await user(`/inventory/batches/${wasteBatch.data.id}/operations`,'POST',{idempotencyKey:'waste-all',kind:'discard',fromLocation:'Fridge',quantity:'1',reason:'discard'})).data.status,'discarded');
     rows=(await user('/inventory/balances')).data;
     assert.equal(rows.find(r=>r.location==='Freezer').quantity,'200.000000');
     await owner.query('REVOKE INSERT ON audit_events FROM dali_runtime');

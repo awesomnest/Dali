@@ -110,7 +110,7 @@ async function assertStock(db: Db, item: {ingredientId:string;variantId:string|n
 }
 async function insertEvent(db: pg.PoolClient, actor: User, key: string, item: {ingredientId:string;variantId:string|null;location:string;unit:string}, data: {kind:string;delta:string;reservedDelta?:string;confidence:string;uncertainty?:string;reason:string;source:string;compensatesId?:string|null}) {
   const id = randomUUID();
-  await db.query(`INSERT INTO inventory_events(id,command_key,actor_id,kind,ingredient_id,variant_id,location,unit,delta,reserved_delta,confidence,uncertainty,reason,source,compensates_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,[id,key,actor.id,data.kind,item.ingredientId,item.variantId,item.location,item.unit,data.delta,data.reservedDelta ?? '0',data.confidence,data.uncertainty ?? '',data.reason,data.source,data.compensatesId ?? null]);
+  await db.query(`INSERT INTO inventory_events(id,command_key,actor_id,kind,ingredient_id,variant_id,location,unit,delta,reserved_delta,confidence,uncertainty,reason,source,compensates_id,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,clock_timestamp())`,[id,key,actor.id,data.kind,item.ingredientId,item.variantId,item.location,item.unit,data.delta,data.reservedDelta ?? '0',data.confidence,data.uncertainty ?? '',data.reason,data.source,data.compensatesId ?? null]);
   return {id};
 }
 export function addEvent(req: Request,input: unknown) { return command(req,'event',input,async(db,actor,raw)=>{
@@ -169,14 +169,14 @@ async function readBatch(db:Db,id:string) {
   if(!found.rowCount) throw new NotFoundException('Batch not found');
   const b=found.rows[0];
   const {rows:locations}=await db.query(`SELECT location,storage_method AS "storageMethod",SUM(delta)::text AS quantity,SUM(reserved_delta)::text AS reserved,(SUM(delta)-SUM(reserved_delta))::text AS available FROM prepared_batch_events WHERE batch_id=$1 GROUP BY location,storage_method ORDER BY location`,[id]);
-  const {rows:[total]}=await db.query<{quantity:string}>(`SELECT COALESCE(SUM(delta),0)::text AS quantity FROM prepared_batch_events WHERE batch_id=$1`,[id]);
+  const {rows:[total]}=await db.query<{quantity:string;terminal:string|null}>(`SELECT COALESCE(SUM(delta),0)::text AS quantity,(SELECT kind FROM prepared_batch_events WHERE batch_id=$1 AND kind IN ('consume','discard') ORDER BY created_at DESC,id DESC LIMIT 1) AS terminal FROM prepared_batch_events WHERE batch_id=$1`,[id]);
   const preparedAt=b.preparedAt.toISOString(),consumeBy=b.consumeBy?.toISOString() ?? null;
-  return {...b,preparedAt,consumeBy,locations,status:/^0(?:\.0+)?$/.test(total.quantity)?'depleted':'available',safety:batchSafety(preparedAt,consumeBy)};
+  return {...b,preparedAt,consumeBy,locations,status:/^0(?:\.0+)?$/.test(total.quantity) ? (total.terminal === 'discard' ? 'discarded' : 'consumed') : 'available',safety:batchSafety(preparedAt,consumeBy)};
 }
 export async function listBatches() { const {rows}=await pool.query<{id:string}>('SELECT id FROM prepared_batches ORDER BY created_at,id'); return Promise.all(rows.map(row=>readBatch(pool,row.id))); }
 export async function batchHistory(rawId:string) { const id=uuid(rawId); await readBatch(pool,id); return (await pool.query(`SELECT id,command_key AS "commandKey",batch_id AS "batchId",actor_id AS "actorId",kind,location,storage_method AS "storageMethod",delta::text AS quantity,reserved_delta::text AS "reservedDelta",reason,occurred_at AS "occurredAt",created_at AS "createdAt" FROM prepared_batch_events WHERE batch_id=$1 ORDER BY created_at,id`,[id])).rows; }
 async function batchEvent(db:pg.PoolClient, actor:User, key:string, id:string, kind:string, loc:{name:string;type:string}, delta:string, reservedDelta:string, reason:string, occurredAt:string) {
-  await db.query(`INSERT INTO prepared_batch_events(id,command_key,batch_id,actor_id,kind,location,storage_method,delta,reserved_delta,reason,occurred_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,[randomUUID(),key,id,actor.id,kind,loc.name,loc.type,delta,reservedDelta,reason,occurredAt]);
+  await db.query(`INSERT INTO prepared_batch_events(id,command_key,batch_id,actor_id,kind,location,storage_method,delta,reserved_delta,reason,occurred_at,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,clock_timestamp())`,[randomUUID(),key,id,actor.id,kind,loc.name,loc.type,delta,reservedDelta,reason,occurredAt]);
 }
 async function checkBatchStock(db:Db,id:string,name:string,delta:string,reservedDelta='0') {
   const {rows:[result]}=await db.query<{valid:boolean}>(`SELECT COALESCE(SUM(delta),0)+$3::numeric >= 0 AND COALESCE(SUM(reserved_delta),0)+$4::numeric >= 0 AND COALESCE(SUM(delta),0)+$3::numeric >= COALESCE(SUM(reserved_delta),0)+$4::numeric AS valid FROM prepared_batch_events WHERE batch_id=$1 AND location=$2`,[id,name,delta,reservedDelta]);
