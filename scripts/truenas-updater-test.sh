@@ -51,9 +51,9 @@ jq -e '.run == 5' "$state" >/dev/null
 rm "$work/fail"
 sh deploy/truenas/dali-dev.sh update "$work/config" dali-dev
 jq -e '.run == 6' "$state" >/dev/null
-rg -qF '192.0.2.10:18492:8080' "$yaml"
-rg -qF 'source: /mnt/tank/apps/dali-dev/postgres' "$yaml"
-rg -qF "$(jq -r '.images.api' "$state")" "$yaml"
+grep -Fq '192.0.2.10:18492:8080' "$yaml"
+grep -Fq 'source: /mnt/tank/apps/dali-dev/postgres' "$yaml"
+grep -Fq "$(jq -r '.images.api' "$state")" "$yaml"
 rm "$work/middleware.yaml"
 sh deploy/truenas/dali-dev.sh update "$work/config" dali-dev
 test ! -e "$work/middleware.yaml"
