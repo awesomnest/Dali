@@ -43,8 +43,12 @@ function keyed(action: string, body: object): object {
 function decimal(value: string) { return value.trim().replace(',', '.'); }
 function name(id: string) { const item = ingredients.value.find(entry => entry.id === id); return item ? (props.locale === 'sk' ? item.nameSk : item.nameEn) : id; }
 function productName(id: string) { const variant = variants.value.find(item => item.id === id); const product = products.value.find(item => item.id === variant?.productId); return product ? `${product.brand} ${product.name} · ${variant?.packageQuantity} ${variant?.packageUnit}`.trim() : id; }
+function storageDuration(preparedAt: string) {
+  const days = Math.max(0, Math.floor((Date.now() - Date.parse(preparedAt)) / 86400000));
+  return `${days} ${t.value.days}`;
+}
 function changeIngredient() { variantId.value = ''; unit.value = chosenIngredient.value?.canonicalUnit ?? 'g'; }
-function method(value: string) { return value === 'fridge' ? t.value.methodFridge : value === 'freezer' ? t.value.methodFreezer : t.value.methodOther; }
+function method(value: string) { return value === 'fridge' ? t.value.methodFridge : value === 'freezer' ? t.value.methodFreezer : value === 'pantry' ? t.value.methodPantry : t.value.methodOther; }
 async function load() {
   busy.value = true; feedback.value = undefined;
   try {
@@ -140,7 +144,7 @@ void load();
     <ul class="household-list"><li v-for="entry in events" :key="entry.id"><div><strong>{{ kindLabel(entry.kind) }} · {{ name(entry.ingredientId) }}</strong><span>{{ entry.quantity }} {{ entry.unit }} · {{ entry.location }} · {{ entry.createdAt }}</span><span>{{ entry.reason }} · {{ entry.source }} · {{ t.confidence }}: {{ t[entry.confidence] }} {{ entry.uncertainty }} <template v-if="entry.compensatesId">· {{ t.id }} {{ entry.compensatesId }}</template></span></div></li></ul>
     <h3>{{ t.batch }}</h3><p>{{ t.guidance }}</p><p>{{ t.useBy }}</p>
     <p v-if="!batches.length">{{ t.noBatches }}</p>
-    <ul class="household-list"><li v-for="entry in batches" :key="entry.id"><div><strong>{{ entry.name }}</strong><span>{{ t.preparedAt }}: {{ entry.preparedAt }} · {{ t.actualYield }}: {{ entry.actualYield }} {{ entry.unit }}</span><span>{{ t.safety }}: {{ entry.safety === 'within-window' ? t.withinWindow : t[entry.safety] }} · {{ t.confidence }}: {{ t[entry.confidence] }} {{ entry.uncertainty }}</span><span v-for="item in entry.locations" :key="item.location">{{ item.location }} · {{ method(item.storageMethod) }} · {{ item.quantity }} {{ entry.unit }} · {{ t.reserved }} {{ item.reserved }} · {{ t.available }} {{ item.available }}</span></div><button type="button" @click="showHistory(entry.id)">{{ t.viewHistory }}</button></li></ul>
+    <ul class="household-list"><li v-for="entry in batches" :key="entry.id"><div><strong>{{ entry.name }}</strong><span>{{ t.preparedAt }}: {{ entry.preparedAt }} · {{ t.actualYield }}: {{ entry.actualYield }} {{ entry.unit }}</span><span>{{ t.safety }}: {{ entry.safety === 'within-window' ? t.withinWindow : t[entry.safety] }} · {{ t.confidence }}: {{ t[entry.confidence] }} {{ entry.uncertainty }}</span><span>{{ t.result }}: {{ entry.status === 'depleted' ? t.batchDepleted : t.batchAvailable }} · {{ t.storageDuration }}: {{ storageDuration(entry.preparedAt) }} <template v-if="entry.consumeBy">· {{ t.consumeBy }}: {{ entry.consumeBy }}</template></span><span v-for="item in entry.locations" :key="item.location">{{ item.location }} · {{ method(item.storageMethod) }} · {{ item.quantity }} {{ entry.unit }} · {{ t.reserved }} {{ item.reserved }} · {{ t.available }} {{ item.available }}</span></div><button type="button" @click="showHistory(entry.id)">{{ t.viewHistory }}</button></li></ul>
     <form class="household-form" @submit.prevent="createBatch">
       <h4>{{ t.createBatch }}</h4><div class="household-fields">
         <label>{{ t.batchName }}<input v-model.trim="batchName" required></label><label>{{ t.actualYield }}<input v-model.trim="actualYield" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,6})?" required></label>
