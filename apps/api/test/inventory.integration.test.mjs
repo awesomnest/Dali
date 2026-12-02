@@ -121,6 +121,14 @@ test('E2.1 upgrade, append-only stock, retries, reservations and prepared batche
     assert.deepEqual(await user('/inventory/events','POST',opening),first);
     assert.equal((await user('/inventory/events','POST',{...opening,quantity:'900'})).status,409);
     assert.equal((await owner.query("SELECT count(*)::int AS n FROM audit_events WHERE action='inventory.event'")).rows[0].n,1);
+    assert.equal((await user('/inventory/events','POST',{...opening,idempotencyKey:'bad-unit',unit:'l',quantity:'1'})).status,400);
+    assert.equal((await user('/inventory/events','POST',{...opening,idempotencyKey:'missing-uncertainty',uncertainty:''})).status,400);
+    assert.equal((await user('/catalogue/ingredients/'+item.ingredientId+'/merge','POST',{targetId:'d4110000-0000-4000-8000-000000000002'})).status,400);
+    const storage = name => ({name,type:name==='Fridge'?'fridge':'freezer',capacity:'',fullness:'available',temperature:'',seasonalNotes:'',limitations:'',preferredCategories:[]});
+    const settings = {equipment:[],skill:'',activeMinutes:null,totalMinutes:null,storage:[storage('Freezer')]};
+    assert.equal((await user('/household/settings/household','PATCH',{revision:0,values:{kitchen:settings}})).status,409);
+    const converted=await user('/inventory/events','POST',{...opening,idempotencyKey:'convert-1',quantity:'0.1',unit:'kg',confidence:'exact',uncertainty:''});
+    assert.equal(converted.status,201,JSON.stringify(converted));
     const deduction={kind:'consumption',...item,quantity:'700',confidence:'estimated',uncertainty:'rough weight',reason:'used',source:'manual'};
     const concurrent=await Promise.all([user('/inventory/events','POST',{...deduction,idempotencyKey:'use-1'}),user('/inventory/events','POST',{...deduction,idempotencyKey:'use-2'})]);
     assert.deepEqual(concurrent.map(v=>v.status).sort(),[201,409]);
@@ -130,11 +138,14 @@ test('E2.1 upgrade, append-only stock, retries, reservations and prepared batche
     const move=await user('/inventory/transfers','POST',{idempotencyKey:'move-1',ingredientId:item.ingredientId,variantId:null,fromLocation:'Fridge',toLocation:'Freezer',unit:'g',quantity:'200',reason:'move'});
     assert.equal(move.status,201,JSON.stringify(move));
     let rows=(await user('/inventory/balances')).data;
-    assert.equal(rows.find(r=>r.location==='Fridge').quantity,'200.000000');
-    assert.equal(rows.find(r=>r.location==='Fridge').available,'100.000000');
+    assert.equal(rows.find(r=>r.location==='Fridge').quantity,'300.000000');
+    assert.equal(rows.find(r=>r.location==='Fridge').available,'200.000000');
     assert.equal(rows.find(r=>r.location==='Freezer').quantity,'200.000000');
     assert.deepEqual(rows.find(r=>r.location==='Freezer').uncertainty,['rough weight']);
-    assert.equal((await user('/inventory/reservations/'+reservation.data.id+'/release','POST',{idempotencyKey:'release-1',reason:'cancel'})).status,201);
+    const release={idempotencyKey:'release-1',reason:'cancel'};
+    assert.equal((await user('/inventory/reservations/'+reservation.data.id+'/release','POST',release)).status,201);
+    assert.equal((await user('/inventory/reservations/'+reservation.data.id+'/release','POST',release)).status,201);
+    assert.equal((await user('/inventory/reservations')).data.length,0);
     const preparedAt='2026-01-02T10:00:00.000Z';
     const invalidBatch=await user('/inventory/batches','POST',{idempotencyKey:'invalid-date',name:'Synthetic',actualYield:'10',unit:'g',preparedAt:'2026-02-30T10:00:00Z',source:'manual',location:'Fridge',storageMethod:'fridge',consumeBy:null,confidence:'exact',uncertainty:''});
     assert.equal(invalidBatch.status,400);
@@ -147,7 +158,12 @@ test('E2.1 upgrade, append-only stock, retries, reservations and prepared batche
     assert.equal(used.status,201,JSON.stringify(used)); assert.equal(used.data.locations.find(x=>x.location==='Freezer').quantity,'2.500000');
     assert.equal(used.data.preparedAt,preparedAt);
     assert.equal((await user(`/inventory/batches/${id}/operations`)).data.length,4);
+    assert.equal((await user(`/inventory/batches/${id}/operations`,'POST',{idempotencyKey:'overuse',kind:'consume',fromLocation:'Freezer',quantity:'3',reason:'too much'})).status,409);
+    assert.equal((await user(`/inventory/batches/${id}/operations`,'POST',{idempotencyKey:'invalid-time',kind:'consume',fromLocation:'Freezer',quantity:'1',reason:'bad date',occurredAt:'2026-02-30T10:00:00Z'})).status,400);
     rows=(await user('/inventory/balances')).data;
     assert.equal(rows.find(r=>r.location==='Freezer').quantity,'200.000000');
+    await owner.query('REVOKE INSERT ON audit_events FROM dali_runtime');
+    assert.equal((await user('/inventory/events','POST',{...opening,idempotencyKey:'rollback',quantity:'1'})).status,500);
+    assert.equal((await owner.query("SELECT COUNT(*)::int AS n FROM inventory_commands WHERE key='rollback'")).rows[0].n,0);
   } finally { if(server) server.kill('SIGTERM'); await Promise.all([owner.end(),runtime.end()]); }
 });
