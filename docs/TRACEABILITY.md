@@ -30,8 +30,8 @@ Initial state: all implementation and tests pending. Update the row with PR, tes
 | MON-001 | [E3.1](milestones/M3_MONET.md) | Blocked upstream | [Pinned contract audit](milestones/M3_MONET_AUDIT.md) and [connector policy tests](../apps/api/test/monet.test.mjs) establish unsupported scoped access; admin status reports all capabilities disabled. Connection lifecycle and scheduling await a dedicated MONET service credential. |
 | MON-002 | [E3.1](milestones/M3_MONET.md) | Blocked upstream | [Food-line boundary tests](../apps/api/test/monet-reconciliation.test.mjs) reject finance fields and ambiguous units. Live import, cursor and compensating ledger writes await a scoped food-only change feed. |
 | MON-003 | [E3.1](milestones/M3_MONET.md) | Blocked upstream | [Reconciliation domain tests](../apps/api/test/monet-reconciliation.test.mjs) cover stable linkage, conservative matching and version deltas. Confirm/import convergence awaits the M4 local confirmation path and MONET feed. |
-| MON-004 | [E3.2](milestones/M3_MONET.md) | Planned | Pending |
-| MON-005 | [E3.2](milestones/M3_MONET.md) | Planned | Pending |
+| MON-004 | [E3.2](milestones/M3_MONET.md) | Blocked upstream | [Price boundary tests](../apps/api/test/monet-price.test.mjs) preserve currency, unit, package, dates and loyalty terms and reject finance fields. API assessment returns unknown; MONET has no scoped access or coverage endpoint. |
+| MON-005 | [E3.2](milestones/M3_MONET.md) | Blocked upstream | [Pinned contract audit](milestones/M3_MONET_AUDIT.md) records controller/guard/DTO routes and gaps. Synthetic fixture tests cover schema drift; generated OpenAPI and a supported live instance remain unverified. |
 | PLN-001 | [E4.1](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
 | PLN-002 | [E4.1](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
 | PLN-003 | [E4.1](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
