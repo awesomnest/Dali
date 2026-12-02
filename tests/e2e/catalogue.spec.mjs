@@ -8,13 +8,18 @@ async function open(page, role) {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     requests.push(path);
-    if (path === '/api/auth/me') return route.fulfill({ json: { id: 'admin', email: 'admin@example.invalid', role, locale: 'en' } });
+    if (path === '/api/auth/me') return route.fulfill({ json: { id: 'admin', email: 'admin@example.invalid', role, locale: request.method() === 'PATCH' ? request.postDataJSON().locale : 'en' } });
     if (path === '/api/auth/csrf') return route.fulfill({ json: { csrfToken: 'test-token' } });
     if (path === '/api/household') return route.fulfill({ json: { name: 'DALI' } });
     if (path === '/api/household/members' || path === '/api/household/accounts') return route.fulfill({ json: [] });
     if (path === '/api/catalogue/ingredients') {
       if (request.method() === 'GET') return route.fulfill({ json: [pasta] });
       return route.fulfill({ json: { ...pasta, ...request.postDataJSON() }, status: 201 });
+    }
+    if (path === `/api/catalogue/ingredients/${pasta.id}` && request.method() === 'PATCH') {
+      expect(request.headers()['x-csrf-token']).toBe('test-token');
+      expect(request.postDataJSON().conversions.pieceWeightGrams).toEqual({ value: '60', uncertainty: '3 g' });
+      return route.fulfill({ json: { ...pasta, ...request.postDataJSON() } });
     }
     if (['/api/catalogue/products', '/api/catalogue/variants', '/api/catalogue/candidates'].includes(path)) return route.fulfill({ json: [] });
     throw new Error(`Unexpected request ${path}`);
@@ -37,7 +42,10 @@ test('catalogue keyboard navigation, bilingual search and approximate correction
   await panel.getByLabel('Uncertainty · Piece weight (g)').fill('3 g');
   await page.locator('header').getByLabel('Language').selectOption('sk');
   await expect(page.getByRole('heading', { name: 'Katalóg potravín' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Katalóg potravín' }).getByLabel('Hmotnosť kusa (g)', { exact: true })).toHaveValue('60');
+  const slovakPanel = page.getByRole('region', { name: 'Katalóg potravín' });
+  await expect(slovakPanel.getByLabel('Hmotnosť kusa (g)', { exact: true })).toHaveValue('60');
+  await slovakPanel.getByRole('button', { name: 'Uložiť', exact: true }).press('Enter');
+  await expect(slovakPanel.getByRole('status')).toHaveText('Uložené.');
 });
 
 test('child sessions do not expose catalogue controls or load catalogue data', async ({ page }) => {
