@@ -1,6 +1,6 @@
 # M2 — Food management
 
-**Status:** Planned. **Priority:** Core (v1). **Goal:** Create the local ingredient, recipe and inventory foundation before importing from MONET.
+**Status:** In review. **Priority:** Core (v1). **Goal:** Create the local ingredient, recipe and inventory foundation before importing from MONET.
 
 **Milestone dependency:** M1 completion gate. Earlier requirements remain applicable.
 
@@ -36,7 +36,7 @@ Ingredient UUIDs remain resolvable after a merge. Generic ingredients and commer
 
 ## E2.2 — Inventory ledger
 
-Dependencies: E2.1; previous milestone gate where applicable. Implement in a focused topic branch/PR (split only with traceability retained). All requirements below are Core and planned.
+Dependencies: E2.1; previous milestone gate where applicable. Implement in a focused topic branch/PR (split only with traceability retained). All requirements below are Core and in review.
 
 Inventory quantities use the ingredient's canonical unit after exact dimensional conversion. Stock and batch events are append-only, and reservations affect availability independently of the physical balance. Retries reuse their original result. Prepared food retains its original preparation time and the recorded use window is only one part of [safe storage](../architecture/FOOD_STORAGE_GUIDANCE.md).
 
@@ -68,7 +68,7 @@ To protect existing history, an ingredient with inventory events cannot currentl
 
 ## E2.3 — Recipe library
 
-Dependencies: E2.2; previous milestone gate where applicable. Implement in a focused topic branch/PR (split only with traceability retained). All requirements below are Core and planned.
+Dependencies: E2.2; previous milestone gate where applicable. Implement in a focused topic branch/PR (split only with traceability retained). All requirements below are Core and in review.
 
 ### RCP-001 — Structured recipes
 
@@ -108,3 +108,5 @@ Dependencies: E2.2; previous milestone gate where applicable. Implement in a foc
 - [ ] Unit, integration, applicable end-to-end, security and accessibility checks pass.
 - [ ] Migration, configuration, API and user documentation updated as applicable.
 - [ ] No mandatory dependency unresolved; milestone review approved before proceeding.
+
+The [M2 maintainer review](M2_REVIEW.md) records verification and unresolved criteria before the completion gate.

@@ -22,12 +22,12 @@ function migrate(...args) {
   });
 }
 
-async function migrateE22() {
+async function migrateStage(throughInventory) {
   const stage = await mkdtemp(join(tmpdir(), 'dali-e11-migrations-'));
   try {
     await mkdir(join(stage, 'migrations'));
     await cp(join(api, 'prisma/schema.prisma'), join(stage, 'schema.prisma'));
-    for (const name of ['migration_lock.toml', '20261202000000_initial', '20261202030000_server_claim', '20261202040000_household', '20261202050000_settings', '20261202060000_catalogue', '20261202070000_inventory']) {
+    for (const name of ['migration_lock.toml', '20261202000000_initial', '20261202030000_server_claim', '20261202040000_household', '20261202050000_settings', ...(throughInventory ? ['20261202060000_catalogue', '20261202070000_inventory'] : [])]) {
       await cp(join(api, 'prisma/migrations', name), join(stage, 'migrations', name), { recursive: true });
     }
     const config = join(stage, 'prisma.config.ts');
@@ -96,18 +96,21 @@ async function startServer() {
   throw new Error('API did not start');
 }
 
-test('E2.2 upgrade, immutable recipes, provenance, reviewed imports and per-user views', { skip: !ownerUrl || !runtimeUrl || !redisUrl, timeout: 90000 }, async () => {
+test('M1 through M2 upgrade, immutable recipes, provenance, reviewed imports and per-user views', { skip: !ownerUrl || !runtimeUrl || !redisUrl, timeout: 90000 }, async () => {
   const owner=new pg.Client({connectionString:ownerUrl}), runtime=new pg.Client({connectionString:runtimeUrl}); let server;
   try {
-    await owner.connect(); await migrateE22();
+    await owner.connect(); await migrateStage(false);
+    const member=randomUUID(); await owner.query("INSERT INTO household_members(id,name,age_group,portion_equivalent,meal_participation,dietary_constraints,dietary_preferences) VALUES($1,'Existing','adult',1,'{}','{}','{}')",[member]);
+    await owner.query('UPDATE household_settings SET "values"=$1',[JSON.stringify({kitchen:{storage:[{name:'Fridge',type:'fridge'}]}})]);
+    await migrateStage(true);
+    assert.equal((await owner.query('SELECT name FROM household_members WHERE id=$1',[member])).rows[0].name,'Existing');
     const adult=await seedSession(owner,'ADULT'), child=await seedSession(owner,'CHILD');
     const second=randomUUID(), access=createHash('sha256').update(second).digest('hex'), digest=value=>createHash('sha256').update(value).digest('hex');
     await owner.query("INSERT INTO users (id,email,password_hash,role) VALUES($1,'second@example.invalid','unused','ADULT')",[second]);
     await owner.query("INSERT INTO auth_sessions(id,family_id,user_id,token_hash,access_hash,access_expires_at,expires_at,family_expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '15 minutes',now()+interval '7 days',now()+interval '30 days')",[randomUUID(),randomUUID(),second,digest(randomUUID()),digest(access)]);
-    const member=randomUUID(); await owner.query("INSERT INTO household_members(id,name,age_group,portion_equivalent,meal_participation,dietary_constraints,dietary_preferences) VALUES($1,'Existing','adult',1,'{}','{}','{}')",[member]);
-    await owner.query('UPDATE household_settings SET "values"=$1',[JSON.stringify({kitchen:{storage:[{name:'Fridge',type:'fridge'}]}})]);
     assert.match(migrate(),/20261202080000_recipes/);
     assert.equal((await owner.query('SELECT name FROM household_members WHERE id=$1',[member])).rows[0].name,'Existing');
+    assert.equal((await owner.query('SELECT "values" FROM household_settings')).rows[0].values.kitchen.storage[0].name,'Fridge');
     execFileSync(process.execPath,['deploy/postgres/grant-runtime.mjs'],{cwd:repository,env:{...process.env,DATABASE_URL:ownerUrl}});
     await runtime.connect(); await assert.rejects(runtime.query('DELETE FROM recipe_versions'),{code:'42501'}); await assert.rejects(runtime.query('UPDATE recipe_versions SET data=data'),{code:'42501'});
     const live=await startServer(); server=live.server;
@@ -128,7 +131,8 @@ test('E2.2 upgrade, immutable recipes, provenance, reviewed imports and per-user
     const changed={...original,title:'Changed pasta'};
     const edited=await user(`/recipes/${id}`,'PATCH',{version:1,data:changed}); assert.equal(edited.status,200,JSON.stringify(edited)); assert.equal(edited.data.state,'draft'); assert.equal(edited.data.version,2);
     assert.equal((await user(`/recipes/${id}`,'PATCH',{version:1,data:changed})).status,409);
-    assert.equal((await user(`/recipes/${id}/versions/1`)).data.data.title,'Synthetic pasta');
+    const historical=(await user(`/recipes/${id}/versions/1`)).data.data;
+    assert.equal(historical.title,'Synthetic pasta'); assert.equal(historical.translations.sk.title,'Syntetické cestoviny');
     assert.equal((await user('/inventory/batches')).data[0].recipeVersion,1);
     assert.equal((await user(`/catalogue/ingredients/${original.ingredients[0].ingredientId}/merge`,'POST',{targetId:'d4110000-0000-4000-8000-000000000002'})).status,400);
     const exp=await user(`/recipes/${id}/export?format=json`); assert.equal(JSON.parse(exp.data.content).title,'Changed pasta');

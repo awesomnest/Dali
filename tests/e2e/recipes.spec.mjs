@@ -69,6 +69,7 @@ test('creates a recipe with an ingredient and cleared optional time by keyboard'
   await open(page);
   await page.getByRole('button',{name:'Open recipes'}).press('Enter');
   const panel = page.getByRole('region',{name:'Recipes'});
+  await expect(panel.getByRole('button',{name:'View Synthetic pasta'})).toBeVisible();
   await panel.getByRole('button',{name:'New recipe',exact:true}).press('Enter');
   await expect(panel.getByLabel('Title',{exact:true})).toBeFocused();
   await panel.getByLabel('Title',{exact:true}).fill('Synthetic soup');
