@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18.7-alpine
         env:
           POSTGRES_PASSWORD: synthetic_postgres
         ports: ['5432:5432']
@@ -18,7 +18,7 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s
           --health-timeout 5s --health-retries 20
       redis:
-        image: redis:7-alpine
+        image: redis:8.8.4-alpine
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s
@@ -27,12 +27,12 @@ jobs:
       CI_ADMIN_DATABASE_URL: postgresql://postgres:synthetic_postgres@127.0.0.1:5432/postgres
       CI_REDIS_URL: redis://:synthetic_redis@127.0.0.1:6379
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: '22'
+          node-version: '26.14.0'
           cache: npm
       - run: npm ci
       - run: npm run check:evidence -- "${{ github.event.pull_request.base.sha }}"

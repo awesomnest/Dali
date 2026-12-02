@@ -81,4 +81,4 @@ Dependencies: E0.2; previous milestone gate where applicable. Implement in a foc
 
 ## Compatibility review
 
-MONET commit `ac3e3d0` uses Node 22, NestJS 12, Prisma 7, PostgreSQL 16, Redis 7 and Vue 3. DALI currently uses NestJS 12 and a Node 22 container. Prisma, Vue, deployment and database role integration remain to be implemented and verified.
+MONET commit `ac3e3d0` uses Node 22, NestJS 12, Prisma 7, PostgreSQL 16, Redis 7 and Vue 3. DALI uses Node 26, NestJS 12, Prisma 7 for migrations, PostgreSQL 18, Redis 8 and Vue 3. See [traceability](../TRACEABILITY.md) for verification.

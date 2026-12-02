@@ -13,6 +13,6 @@ All notable changes are documented here following Keep a Changelog. No applicati
 - Initial NestJS API workspace with liveness and dependency readiness endpoints, validated connection settings, OpenAPI documentation, configuration tests, and a non-root container image.
 - Product vision, requirements, architecture, milestone epics, traceability, test strategy and synthetic example.
 ### Changed
-- Override Prisma CLI configuration dependencies to patched deepmerge-ts and effect releases for their high-severity advisories; recheck compatibility when upgrading Prisma.
+- Upgrade the workspace, images and CI actions. Use Prisma 7 with one initial PostgreSQL baseline and a patched Effect dependency.
 - Limit sessions to 15 minutes, scope login throttling by client, and harden proxy browser headers.
 - Align project licensing with the agreed AGPL-3.0-only foundation.

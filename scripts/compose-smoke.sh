@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
-export COMPOSE_PROJECT_NAME=dali-ci-e03
+export COMPOSE_PROJECT_NAME="dali-ci-$$"
+export DALI_HTTP_PORT="${DALI_TEST_HTTP_PORT:-18080}"
+export E2E_BASE_URL="http://127.0.0.1:${DALI_HTTP_PORT}/"
 export POSTGRES_PASSWORD=synthetic_postgres DALI_MIGRATOR_PASSWORD=synthetic_migrator DALI_RUNTIME_PASSWORD=synthetic_runtime REDIS_PASSWORD=synthetic_redis
 export MIGRATOR_DATABASE_URL=postgresql://dali_migrator:synthetic_migrator@db:5432/dali
 export DATABASE_URL=postgresql://dali_runtime:synthetic_runtime@db:5432/dali REDIS_URL=redis://:synthetic_redis@redis:6379
@@ -14,7 +16,7 @@ docker compose up -d --wait
 printf '%s\n' 'synthetic-password-for-e2e' | docker compose run --rm -T -e BOOTSTRAP_ADMIN_EMAIL=admin@example.invalid migrate sh -c 'npm run bootstrap --workspace @dali/api'
 docker compose exec -T api node -e "if (process.getuid() === 0) process.exit(1)"
 docker compose exec -T api node -e "const n=require('net'),s=n.connect({host:'1.1.1.1',port:443,timeout:2000});s.on('connect',()=>process.exit(1));s.on('error',()=>process.exit(0));s.on('timeout',()=>process.exit(0))"
-npm run test:e2e
-# Reapply migrations as an upgrade and verify readiness on the existing data.
+# Rerun the first-install migration job and verify readiness on the initialized database.
 docker compose run --rm -T migrate
-curl --fail --silent http://127.0.0.1:8080/api/ready >/dev/null
+curl --fail --silent "${E2E_BASE_URL}api/ready" >/dev/null
+npm run test:e2e

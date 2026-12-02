@@ -18,7 +18,7 @@
     "test:deployment": "sh scripts/compose-smoke.sh"
   },
   "engines": {
-    "node": ">=22"
+    "node": "^26.14.0"
   },
   "scarfSettings": {
     "enabled": false
@@ -32,7 +32,6 @@
   },
   "overrides": {
     "@prisma/config": {
-      "deepmerge-ts": "8.0.2",
       "effect": "3.22.6"
     }
   }
