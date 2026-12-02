@@ -198,3 +198,40 @@ test('inventory stock and prepared batch persist through deployed API', async ({
   await expect(row.getByText(new RegExp(`${freezer}.*2\\.000000`))).toBeVisible();
   await expect(row.getByText(/2026-01-01/)).toBeVisible();
 });
+
+test('recipe creation, scaling and saved view work through the deployed API', async ({page}) => {
+  await page.goto(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/');
+  await page.locator('#email').fill('admin@example.invalid');
+  await page.locator('#password').fill('synthetic-password-for-e2e');
+  await page.locator('form button').click();
+  await expect(page.getByTestId('signed-in')).toContainText('admin@example.invalid');
+  if (await page.locator('html').getAttribute('lang') !== 'en') {
+    await page.locator('header select').first().selectOption('en');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  }
+  await page.getByRole('button',{name:'Open recipes'}).click();
+  const panel = page.getByRole('region',{name:'Recipes'});
+  await panel.getByRole('button',{name:'New recipe',exact:true}).click();
+  const title = `Synthetic recipe ${Date.now()}`;
+  await panel.getByLabel('Title',{exact:true}).fill(title);
+  await panel.getByLabel('Recipe portions').fill('2');
+  await panel.getByRole('button',{name:'Add ingredient'}).click();
+  await panel.getByRole('group',{name:'Ingredients'}).locator('select').first().selectOption({label:'Pasta'});
+  await panel.getByLabel('Quantity',{exact:true}).fill('200');
+  await panel.getByLabel('Detailed instructions',{exact:true}).fill('Cook 10 minutes.');
+  await panel.getByLabel('Concise instructions',{exact:true}).fill('Cook 10 minutes.');
+  await panel.getByRole('button',{name:'Save draft'}).click();
+  await expect(panel.getByRole('status')).toHaveText('Saved.');
+  await panel.getByLabel('Scale portions').fill('4');
+  await panel.getByRole('button',{name:'Calculate'}).click();
+  await expect(panel.getByText('Pasta · 400.000 g')).toBeVisible();
+  await panel.getByLabel('Recipe view').selectOption('concise');
+  await panel.getByRole('button',{name:'Save default view'}).click();
+  await expect(panel.getByRole('status')).toHaveText('Default view saved.');
+  await panel.getByLabel('Recipe view').selectOption('detailed');
+  await page.reload();
+  await page.getByRole('button',{name:'Open recipes'}).click();
+  await panel.getByRole('button',{name:`View ${title}`}).click();
+  await expect(panel.getByLabel('Recipe view')).toHaveValue('concise');
+  await expect(panel.getByText('Pasta · 200 g')).toBeVisible();
+});
