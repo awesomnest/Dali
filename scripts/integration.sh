@@ -24,3 +24,7 @@ SETTINGS_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/settings.integ
 CATALOGUE_TEST_OWNER_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_catalogue_test" \
 CATALOGUE_TEST_RUNTIME_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_catalogue_test" \
 CATALOGUE_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/catalogue.integration.test.mjs
+
+INVENTORY_TEST_OWNER_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_inventory_test" \
+INVENTORY_TEST_RUNTIME_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_inventory_test" \
+INVENTORY_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/inventory.integration.test.mjs

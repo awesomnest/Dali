@@ -76,6 +76,15 @@ function checkRevision(updatedCount: number | null): void {
 }
 
 async function writeHousehold(db: pg.PoolClient, revision: number, values: Partial<HouseholdSettings>): Promise<void> {
+  if (values.kitchen) {
+    const active = await db.query<{location:string}>(`SELECT DISTINCT location FROM inventory_events UNION SELECT DISTINCT location FROM prepared_batch_events`);
+    const previous = await db.query<{name:string;type:string}>(`SELECT entry->>'name' AS name,entry->>'type' AS type FROM household_settings h CROSS JOIN LATERAL jsonb_array_elements(COALESCE(h.values->'kitchen'->'storage','[]'::jsonb)) entry`);
+    for (const {location} of active.rows) {
+      const old = previous.rows.find(item=>item.name === location);
+      const updated = values.kitchen.storage.find(item=>item.name === location);
+      if (!old || !updated || old.type !== updated.type) throw new ConflictException('Storage with inventory history cannot be removed or retyped');
+    }
+  }
   const { rowCount } = await db.query(`
     UPDATE household_settings SET "values" = "values" || $2::jsonb, revision = revision + 1
     WHERE household_id = 1 AND revision = $1`, [revision, JSON.stringify(values)]);

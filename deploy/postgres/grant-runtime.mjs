@@ -17,6 +17,7 @@ try {
   await client.query('GRANT SELECT, INSERT (user_id, revision, "values"), UPDATE (revision, "values") ON TABLE user_settings TO dali_runtime');
   await client.query('GRANT SELECT, UPDATE (revision, steps) ON TABLE household_onboarding TO dali_runtime');
   await client.query('GRANT SELECT, INSERT, UPDATE ON TABLE catalogue_ingredients, catalogue_products, catalogue_variants, catalogue_candidates TO dali_runtime');
+  await client.query('GRANT SELECT, INSERT ON TABLE inventory_commands, inventory_events, inventory_reservations, inventory_reservation_releases, prepared_batches, prepared_batch_events TO dali_runtime');
   await client.query('GRANT SELECT, INSERT ON TABLE auth_sessions TO dali_runtime');
   await client.query('GRANT UPDATE (consumed_at, revoked_at) ON TABLE auth_sessions TO dali_runtime');
   await client.query('GRANT INSERT ON TABLE audit_events TO dali_runtime');
