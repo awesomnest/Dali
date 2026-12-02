@@ -12,3 +12,9 @@
 | HH-005 | Qualitative storage fields are editable. A domain check requires adult approval for a bulk or freezing candidate that uses a full target freezer. | Verify that planning and shopping call this guard when they produce recommendations in M4. |
 
 See [requirement traceability](../TRACEABILITY.md) for the automated evidence supporting the maintainer's decision.
+
+## E1.2 verification
+
+- On Node 26.14.0, lint, production build, 15 unit tests, four PostgreSQL and Redis integration suites, and the PR evidence check passed. The integration suites ran with zero skips. The dependency audit found zero vulnerabilities.
+- The E1.1 migration test preserved existing profiles and account links. Prisma reported no schema difference after the upgrade. Generated OpenAPI documents revisioned settings and onboarding, including the purchasing schema and effective rule conflicts.
+- All five Chromium tests passed on Compose and on the TrueNAS-format stack before and after container recreation. Quick setup saved and skipped steps while the browser could reach only DALI and the Compose API had internet egress denied. The browser also verified comprehensive resume, keyboard operation, both locales, and edits after setup.
