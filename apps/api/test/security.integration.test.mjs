@@ -82,6 +82,7 @@ test('authentication, CSRF, role checks, rotation replay and audit atomicity', {
     assert.equal((await request('/privacy/consents/ai','PUT',{enabled:true},false)).status,403);
     assert.equal((await request('/privacy/consents/unknown','PUT',{enabled:true})).status,400);
     assert.equal((await request('/privacy/consents/ai','PUT',{enabled:true})).status,200);
+    assert.equal((await request('/monet/status')).status,200);
     assert.equal((await request('/privacy/credentials/example','PUT',{secret:'synthetic-secret'})).status,200);
     const stored=await owner.query('SELECT ciphertext FROM integration_credentials WHERE provider=$1',['example']);
     assert(!stored.rows[0].ciphertext.includes('synthetic-secret'));
@@ -92,6 +93,7 @@ test('authentication, CSRF, role checks, rotation replay and audit atomicity', {
     jar.dali_session=access; jar.dali_refresh=rotated; assert.equal((await request('/auth/me')).status,401);
     for(const role of ['adult','child']) {
       assert.equal((await request('/auth/login','POST',{email:`${role}@example.invalid`,password})).status,200);
+      assert.equal((await request('/monet/status')).status,403);
       assert.equal((await request('/privacy/consents')).status,403);
       assert.equal((await request('/privacy/consents/ai','PUT',{enabled:false})).status,403);
       assert.equal((await request('/privacy/credentials/example','PUT',{secret:'synthetic-secret'})).status,403);
