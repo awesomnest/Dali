@@ -1,11 +1,12 @@
 import 'reflect-metadata';
-import { Controller, Get, Injectable, Module, OnApplicationShutdown, ServiceUnavailableException } from '@nestjs/common';
+import { ArgumentsHost, Catch, Controller, ExceptionFilter, Get, HttpException, Injectable, Module, OnApplicationShutdown, ServiceUnavailableException } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import pg from 'pg';
 import { createClient } from 'redis';
 import { Queue } from 'bullmq';
 import { loadConfig } from './config.js';
+import { AuthController, PrivacyController, pool } from './auth.js';
 
 const config = loadConfig(process.env);
 const redisUrl = new URL(config.redisUrl);
@@ -49,18 +50,29 @@ class HealthController {
   }
 }
 
-@Injectable()
-class QueueLifecycle implements OnApplicationShutdown {
-  async onApplicationShutdown(): Promise<void> { await queue.close(); }
+@Catch()
+class RedactedExceptionFilter implements ExceptionFilter {
+  catch(error: unknown, host: ArgumentsHost): void {
+    const response = host.switchToHttp().getResponse<{status(code: number): {json(body: object): void}}>();
+    const status = error instanceof HttpException ? error.getStatus() : 500;
+    response.status(status).json({statusCode: status, message: status >= 500 ? 'Service unavailable' : error instanceof HttpException ? error.message : 'Request failed'});
+  }
 }
 
-@Module({ controllers: [HealthController], providers: [QueueLifecycle] })
+@Injectable()
+class QueueLifecycle implements OnApplicationShutdown {
+  async onApplicationShutdown(): Promise<void> { await Promise.all([queue.close(), pool.end()]); }
+}
+
+@Module({ controllers: [HealthController, AuthController, PrivacyController], providers: [QueueLifecycle] })
 class AppModule {}
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   app.enableShutdownHooks();
-  const document = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('DALI API').setVersion('0.0.0').build());
+  app.useGlobalFilters(new RedactedExceptionFilter());
+  app.use((_req: unknown, res: {setHeader(name: string, value: string): void}, next: () => void) => { res.setHeader('Cache-Control', 'no-store'); next(); });
+  const document = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('DALI API').setVersion('0.0.0').addCookieAuth('dali_session').build());
   SwaggerModule.setup('docs', app, document);
   await app.listen(config.port, config.host);
 }
