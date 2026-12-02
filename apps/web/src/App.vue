@@ -114,9 +114,11 @@ async function changeLocale(event: Event) {
         <p class="eyebrow">{{ t.today }} · {{ today }}</p>
         <h1>{{ t.welcome }}</h1>
         <p v-if="!canManage">{{ t.foundation }}</p>
-        <p>{{ t.signedIn }}: <strong>{{ user.email }}</strong></p>
+        <div class="session-summary">
+          <p data-testid="signed-in">{{ t.signedIn }}: <strong>{{ user.email }}</strong></p>
+          <button type="button" :disabled="busy" @click="logout">{{ t.signOut }}</button>
+        </div>
         <Workspace v-if="canManage" :key="user.id" :locale="app.locale" :user="user" @account-changed="accountChanged" />
-        <button type="button" :disabled="busy" @click="logout">{{ t.signOut }}</button>
       </template>
       <template v-else-if="claimState === 'claimable'">
         <h1>{{ t.claimTitle }}</h1>
