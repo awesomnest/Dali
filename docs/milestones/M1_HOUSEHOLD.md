@@ -1,12 +1,20 @@
 # M1 — Household management
 
-**Status:** Planned. **Priority:** Core (v1). **Goal:** Capture configurable household and user settings without hardcoding the originating family's routines.
+**Status:** E1.1 in review. **Priority:** Core (v1). **Goal:** Capture configurable household and user settings without hardcoding the originating family's routines.
 
-**Milestone dependency:** M0 completion gate. Earlier requirements remain applicable.
+**Milestone dependency:** [M0 approval](M0_REVIEW.md). Earlier requirements remain applicable.
 
 ## E1.1 — Users and household profiles
 
-Dependencies: Previous milestone gate. Implement in a focused topic branch/PR (split only with traceability retained). All requirements below are Core and planned.
+Dependencies: Previous milestone gate. Implement in a focused topic branch/PR (split only with traceability retained). Both requirements below are Core.
+
+| Access | E1.1 permissions |
+|---|---|
+| ADMIN | Read and rename the household, create and edit accounts, manage profiles and account links, and manage attendance. |
+| ADULT | Read the household, manage profiles and attendance. Account links are private to administrators. |
+| CHILD | Sign in and manage personal locale through M0 authentication. Household management endpoints deny access. |
+
+Member profiles have a stable identity independently of an account. Meal attendance uses a local calendar date and a meal key. An override replaces the default membership for that date and meal and can include temporary guests. The API returns headcount and a two-decimal recipe portion equivalent as separate values. The profile IDs are available for the later [feedback epic](M4_MANUAL_PLANNING.md#fdb-001--mandatory-quick-optional-detailed-feedback).
 
 ### USR-001 — Single household, multiple identities
 

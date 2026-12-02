@@ -4,9 +4,15 @@
 
 DALI (Dalí × deli) is an Awesomnest companion to [MONET](https://github.com/awesomnest/monet). It is independently usable, optionally integrates with MONET, and adds AI only after a complete local food-management foundation.
 
-**Status: M0 E0.2 in progress; security and deployment verification are incomplete.**
+**Status: M0 approved. M1 E1.1 is in maintainer review.**
 
-The workspace contains a NestJS API and Vue shell. With Node 26.14 or later in the 26.x line and npm, run `npm ci`, `npm run build`, and `npm test`. The API exposes `/health`, `/ready`, and `/docs`; the web development server is started with `npm run dev:web`. Database migration and deployment require PostgreSQL and authenticated Redis. On a new TrueNAS install, use the setup code from `config/api.env` to claim the server in the browser. See [deployment and recovery](deploy/README.md) for configuration, bootstrap, HTTPS, upgrades and recovery. The E0.1 and E0.2 verification gaps are recorded in [traceability](docs/TRACEABILITY.md).
+The workspace contains a NestJS API and Vue app. With Node 26.14 or later in the 26.x line and npm, run `npm ci`, `npm run build`, and `npm test`. The API exposes `/health`, `/ready`, and `/docs`. Start the web development server with `npm run dev:web`. Database migration and deployment require PostgreSQL and authenticated Redis. On a new TrueNAS install, use the setup code from `config/api.env` to claim the server in the browser. See [deployment and recovery](deploy/README.md) for configuration, bootstrap, HTTPS, upgrades and recovery. See [traceability](docs/TRACEABILITY.md) for verification results.
+
+## Household management
+
+Administrators can name the household, create login accounts, and link accounts to member profiles. Administrators and adults can manage members and attendance. A profile can represent someone who has no login. Child accounts can sign in with their own language preference and have no access to household management.
+
+Set each member's portion equivalent and default meal participation. On the attendance screen, select a date and meal to review the defaults, then save an override to account for absences or temporary guests. The app shows how many people are served and the total recipe portion equivalents separately. Attendance overrides apply to the selected date and meal.
 
 - [TrueNAS dev releases and deployment](deploy/truenas/README.md)
 - [Product vision](docs/PRODUCT_VISION.md)
