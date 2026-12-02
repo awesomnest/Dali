@@ -1,0 +1,5 @@
+{
+  "revision": "a127ba4d47def1d58e4bb43ee2ea31267581ace9",
+  "priceHistory": {"product":{"id":"product-1","name":"Synthetic pasta","brand":null},"items":[{"id":"line-1","receiptId":"private-receipt","occurredOn":"2026-12-01","merchant":{"id":"shop-1","name":"Synthetic shop"},"variant":null,"shelfUnitPrice":"2.5000","normalizedUnitPrice":"2.5000","normalizedUnit":"kg"}],"comparison":[],"total":1,"page":1,"pageSize":25,"totalPages":1},
+  "offers": {"asOf":"2026-12-02","feedConfigured":false,"items":[{"id":"offer-1","merchantId":"shop-1","productId":"product-1","promoPrice":"1.99","regularPrice":"2.49","quantity":"1","unit":"piece","sizeAmount":"500","sizeUnit":"g","normalizedUnit":"kg","normalizedUnitPrice":"3.9800","loyaltyProgram":"Synthetic card","validFrom":"2026-12-01","validTo":"2026-12-07"}]}
+}
