@@ -35,7 +35,25 @@ test('login and locale changes use same-origin credentials and a fresh CSRF toke
 
 test('failed authentication is rejected without exposing the response body', async () => {
   const original = globalThis.fetch;
-  globalThis.fetch = async () => new Response('sensitive server detail', { status: 401 });
+  globalThis.fetch = async () => new Response('sensitive server detail', { status: 500 });
   try { await assert.rejects(auth.me(), { message: 'Request failed' }); }
   finally { globalThis.fetch = original; }
+});
+
+
+test('renews after access expiry under the cross-tab lock', async () => {
+  const original = globalThis.fetch;
+  const existingNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  let expired = true;
+  let refreshes = 0;
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: { request: async (_name: string, callback: () => Promise<void>) => callback() } } });
+  globalThis.fetch = async (input) => {
+    const path = String(input);
+    if (path.endsWith('/me') && expired) return new Response('', { status: 401 });
+    if (path.endsWith('/csrf')) return Response.json({ csrfToken: 'test-token' });
+    if (path.endsWith('/refresh')) { refreshes++; expired = false; return Response.json({ ok: true }); }
+    return Response.json({ id: '1', email: 'test@example.invalid', role: 'ADMIN', locale: 'en' });
+  };
+  try { assert.equal((await auth.me()).email, 'test@example.invalid'); assert.equal(refreshes, 1); }
+  finally { globalThis.fetch = original; if (existingNavigator) Object.defineProperty(globalThis, 'navigator', existingNavigator); else Reflect.deleteProperty(globalThis, 'navigator'); }
 });

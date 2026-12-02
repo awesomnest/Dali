@@ -30,9 +30,7 @@ async function loadUser() {
 }
 onMounted(async () => {
   try { await loadUser(); }
-  catch {
-    try { await auth.refresh(); await loadUser(); } catch { user.value = null; }
-  } finally { loading.value = false; }
+  catch { user.value = null; } finally { loading.value = false; }
 });
 async function login() {
   error.value = null;

@@ -42,11 +42,20 @@ test('authentication, CSRF, role checks, rotation replay and audit atomicity', {
     assert.equal(initialLogin.status,200);
     assert.match(initialLogin.headers.get('set-cookie'), /Max-Age=900/);
     const tokenHash = createHash('sha256').update(jar.dali_session).digest('hex');
-    await owner.query("UPDATE auth_sessions SET created_at=now()-interval '16 minutes' WHERE token_hash=$1", [tokenHash]);
+    await owner.query("UPDATE auth_sessions SET access_expires_at=now()-interval '1 minute' WHERE access_hash=$1", [tokenHash]);
+    assert.equal((await request('/auth/me')).status,401);
+    assert.equal((await request('/auth/refresh','POST')).status,200);
+    assert.equal((await (await request('/auth/me')).json()).role,'ADMIN');
+    const refreshHash = createHash('sha256').update(jar.dali_refresh).digest('hex');
+    await owner.query("UPDATE auth_sessions SET family_expires_at=now()-interval '1 minute' WHERE token_hash=$1", [refreshHash]);
     assert.equal((await request('/auth/me')).status,401);
     assert.equal((await request('/auth/refresh','POST')).status,401);
     assert.equal((await request('/auth/login','POST',{email:'admin@example.invalid',password})).status,200);
-    assert.equal((await (await request('/auth/me')).json()).role,'ADMIN');
+    const loggedOutRefresh = jar.dali_refresh;
+    assert.equal((await request('/auth/logout','POST')).status,200);
+    jar.dali_refresh = loggedOutRefresh;
+    assert.equal((await request('/auth/refresh','POST')).status,401);
+    assert.equal((await request('/auth/login','POST',{email:'admin@example.invalid',password})).status,200);
     assert.equal((await request('/auth/me','PATCH',{locale:'sk'})).status,200);
     assert.equal((await (await request('/auth/me')).json()).locale,'sk');
     assert.equal((await request('/privacy/consents')).status,200);
@@ -57,10 +66,10 @@ test('authentication, CSRF, role checks, rotation replay and audit atomicity', {
     const stored=await owner.query('SELECT ciphertext FROM integration_credentials WHERE provider=$1',['example']);
     assert(!stored.rows[0].ciphertext.includes('synthetic-secret'));
     assert.equal((await request('/privacy/credentials/example','PUT',{secret:'synthetic-secret'},false)).status,403);
-    const old=jar.dali_session;
-    assert.equal((await request('/auth/refresh','POST')).status,200); const rotated=jar.dali_session; assert.notEqual(rotated,old);
-    jar.dali_session=old; assert.equal((await request('/auth/refresh','POST')).status,401);
-    jar.dali_session=rotated; assert.equal((await request('/auth/me')).status,401);
+    const old=jar.dali_refresh;
+    assert.equal((await request('/auth/refresh','POST')).status,200); const rotated=jar.dali_refresh; const access=jar.dali_session; assert.notEqual(rotated,old);
+    jar.dali_refresh=old; assert.equal((await request('/auth/refresh','POST')).status,401);
+    jar.dali_session=access; jar.dali_refresh=rotated; assert.equal((await request('/auth/me')).status,401);
     for(const role of ['adult','child']) {
       assert.equal((await request('/auth/login','POST',{email:`${role}@example.invalid`,password})).status,200);
       assert.equal((await request('/privacy/consents')).status,403);

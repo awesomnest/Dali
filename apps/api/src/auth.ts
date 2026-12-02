@@ -47,7 +47,7 @@ async function audit(client: pg.PoolClient, actor: string | null, action: string
 async function session(req: Request): Promise<User> {
   const token = cookies(req).dali_session;
   if (!token || !/^[a-f0-9]{64}$/.test(token)) throw unauthorized();
-  const result = await pool.query<User>("SELECT u.id,u.email,u.role,u.locale FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.consumed_at IS NULL AND s.expires_at>now() AND s.created_at > now()-interval '15 minutes'", [digest(token)]);
+  const result = await pool.query<User>("SELECT u.id,u.email,u.role,u.locale FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.access_hash=$1 AND s.revoked_at IS NULL AND s.consumed_at IS NULL AND s.expires_at>now() AND s.access_expires_at>now() AND s.family_expires_at>now()", [digest(token)]);
   if (!result.rowCount) throw unauthorized();
   return result.rows[0];
 }
@@ -89,50 +89,56 @@ export class AuthController {
     const user = result.rows[0];
     const valid = await verify(user?.password_hash ?? await dummyHash, body.password).catch(() => false);
     if (!user || !valid) throw unauthorized();
-    const token = random(); const client = await pool.connect();
+    const token = random(); const refreshToken = random(); const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query("INSERT INTO auth_sessions(id,family_id,user_id,token_hash,expires_at) VALUES($1,$2,$3,$4,now()+interval '15 minutes')", [randomUUID(),randomUUID(),user.id,digest(token)]);
+      await client.query("INSERT INTO auth_sessions(id,family_id,user_id,token_hash,access_hash,access_expires_at,expires_at,family_expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '15 minutes',now()+interval '7 days',now()+interval '30 days')", [randomUUID(),randomUUID(),user.id,digest(refreshToken),digest(token)]);
       await audit(client,user.id,'auth.login'); await client.query('COMMIT');
     } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
-    cookie(res,'dali_session',token,900); return {ok:true};
+    cookie(res,'dali_session',token,900); cookie(res,'dali_refresh',refreshToken,604800); return {ok:true};
   }
   @Post('refresh') @HttpCode(200) @ApiCookieAuth() @ApiHeader({name:'X-CSRF-Token',required:true}) @ApiOkResponse({schema:{type:'object',properties:{ok:{type:'boolean'}}}})
   async refresh(@Req() req: Request, @Res({passthrough:true}) res: Response): Promise<{ok:boolean}> {
-    csrf(req); const token = cookies(req).dali_session;
+    csrf(req); const token = cookies(req).dali_refresh;
     if (!token || !/^[a-f0-9]{64}$/.test(token)) throw unauthorized();
-    const client = await pool.connect(); let next: string | undefined; let replay = false;
+    const client = await pool.connect(); let next: string | undefined; let nextAccess: string | undefined; let replay = false;
     try {
       await client.query('BEGIN');
-      const found = await client.query<{family_id:string;user_id:string;consumed_at:Date|null;revoked_at:Date|null;expired:boolean}>("SELECT family_id,user_id,consumed_at,revoked_at,(expires_at<=now() OR created_at<=now()-interval '15 minutes') AS expired FROM auth_sessions WHERE token_hash=$1 FOR UPDATE",[digest(token)]);
+      const family = await client.query<{family_id:string}>('SELECT family_id FROM auth_sessions WHERE token_hash=$1', [digest(token)]);
+      if (!family.rowCount) throw unauthorized();
+      // Serialize all rotations, replays and logout for this family before locking rows.
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [family.rows[0].family_id]);
+      const found = await client.query<{family_id:string;user_id:string;consumed_at:Date|null;revoked_at:Date|null;expired:boolean;family_expires_at:Date}>("SELECT family_id,user_id,consumed_at,revoked_at,(expires_at<=now() OR family_expires_at IS NULL OR family_expires_at<=now()) AS expired,family_expires_at FROM auth_sessions WHERE token_hash=$1 FOR UPDATE",[digest(token)]);
       const current = found.rows[0];
       if (!current || current.revoked_at || current.expired) { await client.query('ROLLBACK'); throw unauthorized(); }
       if (current.consumed_at) {
         await client.query('UPDATE auth_sessions SET revoked_at=now() WHERE family_id=$1 AND revoked_at IS NULL',[current.family_id]);
         await audit(client,current.user_id,'auth.replay'); replay = true;
       } else {
-        next = random();
+        next = random(); nextAccess = random();
         await client.query('UPDATE auth_sessions SET consumed_at=now() WHERE token_hash=$1',[digest(token)]);
-        await client.query("INSERT INTO auth_sessions(id,family_id,user_id,token_hash,expires_at) VALUES($1,$2,$3,$4,now()+interval '15 minutes')",[randomUUID(),current.family_id,current.user_id,digest(next)]);
+        await client.query("INSERT INTO auth_sessions(id,family_id,user_id,token_hash,access_hash,access_expires_at,expires_at,family_expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '15 minutes',LEAST(now()+interval '7 days',$6),$6)",[randomUUID(),current.family_id,current.user_id,digest(next),digest(nextAccess),current.family_expires_at]);
         await audit(client,current.user_id,'auth.refresh');
       }
       await client.query('COMMIT');
     } catch(e) { await client.query('ROLLBACK'); throw e; } finally {client.release();}
-    if (replay || !next) { cookie(res,'dali_session','',0); throw unauthorized(); }
-    cookie(res,'dali_session',next,900); return {ok:true};
+    if (replay || !next || !nextAccess) { cookie(res,'dali_session','',0); cookie(res,'dali_refresh','',0); throw unauthorized(); }
+    cookie(res,'dali_session',nextAccess,900); cookie(res,'dali_refresh',next,604800); return {ok:true};
   }
   @Post('logout') @HttpCode(200) @ApiCookieAuth() @ApiHeader({name:'X-CSRF-Token',required:true}) @ApiOkResponse({schema:{type:'object',properties:{ok:{type:'boolean'}}}})
   async logout(@Req() req:Request,@Res({passthrough:true}) res:Response):Promise<{ok:boolean}> {
-    csrf(req); const token=cookies(req).dali_session;
+    csrf(req); const token=cookies(req).dali_refresh;
     if (token && /^[a-f0-9]{64}$/.test(token)) {
       const client=await pool.connect();
       try { await client.query('BEGIN');
+        const family=await client.query<{family_id:string}>('SELECT family_id FROM auth_sessions WHERE token_hash=$1',[digest(token)]);
+        if (family.rowCount) await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [family.rows[0].family_id]);
         const found=await client.query<{family_id:string;user_id:string}>('SELECT family_id,user_id FROM auth_sessions WHERE token_hash=$1 FOR UPDATE',[digest(token)]);
         if(found.rowCount) { await client.query('UPDATE auth_sessions SET revoked_at=now() WHERE family_id=$1 AND revoked_at IS NULL',[found.rows[0].family_id]); await audit(client,found.rows[0].user_id,'auth.logout'); }
         await client.query('COMMIT');
       } catch(e) {await client.query('ROLLBACK');throw e;} finally {client.release();}
     }
-    cookie(res,'dali_session','',0); return {ok:true};
+    cookie(res,'dali_session','',0); cookie(res,'dali_refresh','',0); return {ok:true};
   }
   @Get('me') @ApiCookieAuth() @ApiOkResponse({schema:{type:'object',properties:{id:{type:'string',format:'uuid'},email:{type:'string'},role:{type:'string'},locale:{type:'string',enum:['en','sk']}}}}) async me(@Req() req:Request):Promise<User> {return session(req);}
   @Patch('me') @ApiCookieAuth() @ApiHeader({name:'X-CSRF-Token',required:true}) @ApiOkResponse({schema:{type:'object',properties:{id:{type:'string',format:'uuid'},email:{type:'string'},role:{type:'string'},locale:{type:'string',enum:['en','sk']}}}})
