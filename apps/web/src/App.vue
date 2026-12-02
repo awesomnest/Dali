@@ -2,6 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { auth, type ClaimState, type User } from './auth';
+import type { Account } from './household';
+import Workspace from './household/Workspace.vue';
 import { formatDate, messages, type Locale } from './i18n';
 
 type Theme = 'system' | 'light' | 'dark';
@@ -14,12 +16,13 @@ const app = useAppStore();
 const t = computed(() => messages[app.locale]);
 const user = ref<User | null>(null);
 const email = ref('');
+const canManage = computed(() => user.value?.role === 'ADMIN' || user.value?.role === 'ADULT');
 const password = ref('');
 const claimCode = ref('');
 const claimState = ref<ClaimState>('claimed');
 const busy = ref(false);
 const loading = ref(true);
-const error = ref<'loginError' | 'requestError' | 'claimError' | null>(null);
+const error = ref<'loginError' | 'requestError' | 'claimError' | 'sessionExpired' | null>(null);
 const today = computed(() => formatDate(new Date(), app.locale));
 
 watch(() => app.theme, (theme) => { document.documentElement.dataset.theme = theme; }, { immediate: true });
@@ -71,6 +74,17 @@ async function logout() {
   catch { error.value = 'requestError'; }
   finally { busy.value = false; }
 }
+function accountChanged(account: Account, passwordChanged: boolean) {
+  if (!user.value) return;
+  app.locale = account.locale;
+  if (passwordChanged || account.email !== user.value.email || account.role !== user.value.role) {
+    email.value = account.email;
+    user.value = null;
+    error.value = 'sessionExpired';
+    return;
+  }
+  user.value = account;
+}
 async function changeLocale(event: Event) {
   const selected = (event.target as HTMLSelectElement).value as Locale;
   const previous = app.locale;
@@ -94,13 +108,14 @@ async function changeLocale(event: Event) {
         </label>
       </div>
     </header>
-    <main>
+    <main :class="{ 'household-main': canManage }">
       <p v-if="loading" role="status">{{ t.loading }}</p>
       <template v-else-if="user">
         <p class="eyebrow">{{ t.today }} · {{ today }}</p>
         <h1>{{ t.welcome }}</h1>
-        <p>{{ t.foundation }}</p>
+        <p v-if="!canManage">{{ t.foundation }}</p>
         <p>{{ t.signedIn }}: <strong>{{ user.email }}</strong></p>
+        <Workspace v-if="canManage" :key="user.id" :locale="app.locale" :user="user" @account-changed="accountChanged" />
         <button type="button" :disabled="busy" @click="logout">{{ t.signOut }}</button>
       </template>
       <template v-else-if="claimState === 'claimable'">
