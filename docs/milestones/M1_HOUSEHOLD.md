@@ -1,6 +1,6 @@
 # M1 — Household management
 
-**Status:** E1.1 in review. **Priority:** Core (v1). **Goal:** Capture configurable household and user settings without hardcoding the originating family's routines.
+**Status:** E1.1 merged. E1.2 in review. **Priority:** Core (v1). **Goal:** Capture configurable household and user settings without hardcoding the originating family's routines.
 
 **Milestone dependency:** [M0 approval](M0_REVIEW.md). Earlier requirements remain applicable.
 
@@ -34,7 +34,11 @@ Member profiles have a stable identity independently of an account. Meal attenda
 
 ## E1.2 — Onboarding and preferences
 
-Dependencies: E1.1; previous milestone gate where applicable. Implement in a focused topic branch/PR (split only with traceability retained). All requirements below are Core and planned.
+Dependencies: [Merged E1.1](https://github.com/awesomnest/Dali/pull/6). All requirements below are Core. See the [M1 maintainer review](M1_REVIEW.md) for acceptance evidence and outstanding dependencies.
+
+Administrators and adults can edit shared household preferences and their own personal preferences. The server combines household and personal rules in the effective settings response and flags opposing mandatory rules by target. Only the authenticated account's personal settings are included. Child accounts retain their E1.1 permissions.
+
+Quick setup covers basic preferences, purchasing, and kitchen settings. Comprehensive setup adds routines, recurring dishes, and garden notes. The two paths save separate household progress. Each step can be saved or skipped, and completion means every step in that path has been addressed. Both paths edit the same database settings. The settings editor remains available after either path is complete. Household identity, member profiles, and attendance are available from the E1.1 screens.
 
 ### HH-002 — Dual onboarding
 

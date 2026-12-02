@@ -18,3 +18,6 @@ SECURITY_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/security.integ
 HOUSEHOLD_TEST_OWNER_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_household_test" \
 HOUSEHOLD_TEST_RUNTIME_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_household_test" \
 HOUSEHOLD_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/household.integration.test.mjs
+SETTINGS_TEST_OWNER_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_settings_test" \
+SETTINGS_TEST_RUNTIME_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_settings_test" \
+SETTINGS_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/settings.integration.test.mjs
