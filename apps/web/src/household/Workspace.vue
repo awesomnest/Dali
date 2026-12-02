@@ -81,7 +81,7 @@ function saveAccount(account: Account, passwordChanged: boolean) {
         <a href="#members-title">{{ t.members }}</a>
         <a v-if="admin" href="#accounts-title">{{ t.accounts }}</a>
         <a href="#attendance-title">{{ t.attendance }}</a>
-        <button type="button" aria-controls="preferences-title" :aria-expanded="preferences" @click="preferences = !preferences">{{ settingsMessages[locale].open }}</button>
+        <button type="button" :aria-controls="preferences ? 'preferences-panel' : undefined" :aria-expanded="preferences" @click="preferences = !preferences">{{ settingsMessages[locale][preferences ? 'close' : 'open'] }}</button>
       </nav>
       <section id="household-settings" class="household-panel" aria-labelledby="settings-title">
         <h2 id="settings-title" tabindex="-1">{{ t.settings }}</h2>

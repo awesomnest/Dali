@@ -1,6 +1,6 @@
 export const settingsMessages = {
   en: {
-    title: 'Onboarding and preferences', open: 'Open settings', quick: 'Quick setup', comprehensive: 'Comprehensive setup',
+    title: 'Onboarding and preferences', open: 'Open settings', close: 'Close settings', quick: 'Quick setup', comprehensive: 'Comprehensive setup',
     edit: 'Edit settings', household: 'Household preferences', personal: 'Personal preferences', basics: 'Food preferences',
     purchasing: 'Purchasing', kitchen: 'Kitchen and storage', routines: 'Routines and recurring dishes', garden: 'Garden',
     start: 'Start', resume: 'Resume', complete: 'Complete', review: 'Review', saved: 'Saved', skipped: 'Skipped', pending: 'To do',
@@ -25,7 +25,7 @@ export const settingsMessages = {
     pantry: 'Pantry', other: 'Other', available: 'Available', limited: 'Limited', full: 'Full',
   },
   sk: {
-    title: 'Úvodné nastavenie a preferencie', open: 'Otvoriť nastavenia', quick: 'Rýchle nastavenie', comprehensive: 'Podrobné nastavenie',
+    title: 'Úvodné nastavenie a preferencie', open: 'Otvoriť nastavenia', close: 'Zatvoriť nastavenia', quick: 'Rýchle nastavenie', comprehensive: 'Podrobné nastavenie',
     edit: 'Upraviť nastavenia', household: 'Preferencie domácnosti', personal: 'Osobné preferencie', basics: 'Preferencie stravovania',
     purchasing: 'Nakupovanie', kitchen: 'Kuchyňa a skladovanie', routines: 'Zvyky a pravidelné jedlá', garden: 'Záhrada',
     start: 'Začať', resume: 'Pokračovať', complete: 'Dokončené', review: 'Skontrolovať', saved: 'Uložené', skipped: 'Preskočené', pending: 'Čaká',

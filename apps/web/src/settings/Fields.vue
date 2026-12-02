@@ -23,12 +23,8 @@ function rowKey(row: object) {
   return key;
 }
 
-function amount(value: string) {
-  return value.trim().replace(',', '.');
-}
-
 function budget(event: Event, fields: Purchasing) {
-  fields.budget = amount((event.target as HTMLInputElement).value) || null;
+  fields.budget = (event.target as HTMLInputElement).value || null;
 }
 
 function minuteLimit(event: Event, field: 'activeMinutes' | 'totalMinutes') {
@@ -78,7 +74,7 @@ function minuteLimit(event: Event, field: 'activeMinutes' | 'totalMinutes') {
     </fieldset>
     <div class="household-fields">
       <label>{{ t.budget }}
-        <input :value="home.purchasing.budget ?? ''" inputmode="decimal" pattern="[0-9]{1,9}([.,][0-9]{1,2})?" @change="budget($event, home.purchasing)">
+        <input :value="home.purchasing.budget ?? ''" inputmode="decimal" pattern="[0-9]{1,9}([.,][0-9]{1,2})?" @input="budget($event, home.purchasing)">
       </label>
       <label>{{ t.currency }}<input v-model.trim="home.purchasing.currency" required pattern="[A-Z]{3}" maxlength="3"></label>
     </div>
@@ -109,7 +105,7 @@ function minuteLimit(event: Event, field: 'activeMinutes' | 'totalMinutes') {
         <div class="household-fields">
           <label v-for="field in stapleFields" :key="field">
             {{ field === 'name' ? t.stapleName : t[field] }}
-            <input v-model.trim="staple[field]" required :inputmode="field === 'minimum' ? 'decimal' : 'text'" :pattern="field === 'minimum' ? '[0-9]{1,9}([.,][0-9]{1,3})?' : undefined" @change="field === 'minimum' && (staple.minimum = amount(staple.minimum))">
+            <input v-model.trim="staple[field]" required :inputmode="field === 'minimum' ? 'decimal' : 'text'" :pattern="field === 'minimum' ? '[0-9]{1,9}([.,][0-9]{1,3})?' : undefined">
           </label>
         </div>
         <button type="button" @click="home.purchasing.staples.splice(index, 1)">{{ t.remove }}</button>
@@ -134,7 +130,7 @@ function minuteLimit(event: Event, field: 'activeMinutes' | 'totalMinutes') {
     <label>{{ t.skill }}<input v-model.trim="home.kitchen.skill"></label>
     <div class="household-fields">
       <label v-for="field in (['activeMinutes', 'totalMinutes'] as const)" :key="field">
-        {{ t[field] }}<input :value="home.kitchen[field] ?? ''" type="number" min="1" max="1440" step="1" @change="minuteLimit($event, field)">
+        {{ t[field] }}<input :value="home.kitchen[field] ?? ''" type="number" min="1" max="1440" step="1" @input="minuteLimit($event, field)">
       </label>
     </div>
     <fieldset class="settings-group">

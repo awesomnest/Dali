@@ -106,7 +106,7 @@ void load();
 </script>
 
 <template>
-  <section class="household-panel settings-panel" aria-labelledby="preferences-title" :aria-busy="busy">
+  <section id="preferences-panel" class="household-panel settings-panel" aria-labelledby="preferences-title" :aria-busy="busy">
     <h2 id="preferences-title" ref="title" tabindex="-1">{{ t.title }}</h2>
     <p v-if="busy && !settings" role="status">{{ base.loading }}</p>
     <div v-if="settings && progress && !view" class="settings-menu">

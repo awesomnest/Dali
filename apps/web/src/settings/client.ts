@@ -54,7 +54,18 @@ export function stepValues(step: Step, data: Personal | Household): Partial<Hous
   if (step === 'basics') return { cuisines: data.cuisines, rules: data.rules, objectives: data.objectives };
   if (!('purchasing' in data)) throw new Error('Household settings required');
   switch (step) {
-    case 'purchasing': return { purchasing: data.purchasing };
+    case 'purchasing': {
+      const current = data.purchasing;
+      return {
+        purchasing: {
+          ...current,
+          budget: current.budget?.trim().replace(',', '.') || null,
+          staples: current.staples.map(staple => ({
+            ...staple, minimum: staple.minimum.trim().replace(',', '.'),
+          })),
+        },
+      };
+    }
     case 'kitchen': return { kitchen: data.kitchen };
     case 'routines': return { routines: data.routines, recurringDishes: data.recurringDishes, recurringPurchases: data.recurringPurchases };
     case 'garden': return { garden: data.garden };
