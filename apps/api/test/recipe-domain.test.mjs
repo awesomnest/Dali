@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { exportRecipe, findDuplicates, scaleRecipe, validateConcise, validateImport } from '../dist/recipes/domain.js';
 
 const recipe = () => ({ title: 'Synthetic pasta', locale: 'en', source: 'manual', basePortions: '4',
-  ingredients: [{ ingredientId: '00000000-0000-4000-8000-000000000001', quantity: '200', unit: 'g', scaling: { mode: 'linear' } },
+  ingredients: [{ ingredientId: '00000000-0000-4000-8000-000000000001', quantity: '200', unit: 'g', qualityHint: 'durum', substitutions: ['synthetic-substitute'], scaling: { mode: 'linear' } },
     { ingredientId: '00000000-0000-4000-8000-000000000002', quantity: '1', unit: 'piece', scaling: { mode: 'nonlinear', note: 'to taste', overrideQuantity: '2' } }],
   instructions: { detailed: 'Cook for 20 minutes at 180°C.', concise: 'Cook for 20 minutes at 180°C.' },
   translations: { sk: { title: 'Cestoviny', instructions: { detailed: 'Varte 20 minút.', concise: 'Varte 20 minút.' } } },
   timing: { active: 20, total: 40, rest: null, ferment: null, marinade: null, defrost: null },
-  equipment: ['pot'], yield: '4 portions', storage: 'chill', ratings: [{ private: 'secret feedback' }], history: ['secret history'] });
+  equipment: ['pot'], yield: '4 portions', storage: 'chill', reheat: 'heat thoroughly', ratings: [{ private: 'secret feedback' }], history: ['secret history'] });
 
 test('scaling uses exact quantities and leaves authoritative recipe untouched', () => {
   const data = recipe(); const before = structuredClone(data);
@@ -53,6 +53,9 @@ test('exports use nested allowlists and do not expose private feedback', () => {
     }
     assert.match(exported, /Synthetic pasta/);
     assert.match(exported, /180°C/);
+    assert.match(exported, /durum/);
+    assert.match(exported, /synthetic-substitute/);
+    assert.match(exported, /heat thoroughly/);
   }
   assert.throws(() => exportRecipe(data, 'html'));
 });

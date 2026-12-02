@@ -6,6 +6,8 @@ export interface RecipeLine {
   quantity: string;
   unit: 'g' | 'kg' | 'ml' | 'l' | 'piece';
   scaling: Scaling;
+  qualityHint?: string;
+  substitutions?: string[];
 }
 export interface RecipeInstructions { detailed: string; concise: string }
 export interface RecipeData {
@@ -20,6 +22,7 @@ export interface RecipeData {
   equipment: string[];
   yield: string;
   storage: string;
+  reheat?: string;
 }
 
 /** Scale a copy. Nonlinear lines retain their explicitly supplied quantity and note. */
@@ -116,12 +119,12 @@ export function exportRecipe(data: RecipeData, format: 'json' | 'markdown'): str
   const instructions = (value: RecipeInstructions) => ({ detailed: value.detailed, concise: value.concise });
   const safe = {
     title: data.title, locale: data.locale, source: data.source, basePortions: data.basePortions,
-    ingredients: data.ingredients.map(line => ({ ingredientId: line.ingredientId, quantity: line.quantity, unit: line.unit,
+    ingredients: data.ingredients.map(line => ({ ingredientId: line.ingredientId, quantity: line.quantity, unit: line.unit, qualityHint: line.qualityHint ?? '', substitutions: [...(line.substitutions ?? [])],
       scaling: line.scaling.mode === 'linear' ? { mode: 'linear' } : { mode: 'nonlinear', note: line.scaling.note, overrideQuantity: line.scaling.overrideQuantity } })),
     instructions: instructions(data.instructions),
     translations: Object.fromEntries(Object.entries(data.translations).map(([locale, value]) => [locale, { title: value.title, instructions: instructions(value.instructions) }])),
     timing: { active: data.timing.active, total: data.timing.total, rest: data.timing.rest, ferment: data.timing.ferment, marinade: data.timing.marinade, defrost: data.timing.defrost },
-    equipment: [...data.equipment], yield: data.yield, storage: data.storage,
+    equipment: [...data.equipment], yield: data.yield, storage: data.storage, reheat: data.reheat ?? '',
   };
   if (format === 'json') return JSON.stringify(safe, null, 2);
   // Escape imported text so it remains text when the exported document is rendered.
@@ -129,10 +132,10 @@ export function exportRecipe(data: RecipeData, format: 'json' | 'markdown'): str
     .replace(/[\\`*_{}\[\]#|!]/g, '\\$&');
   const lines = [
     `# ${escape(safe.title)}`, '', `Source: ${escape(safe.source)}`, `Portions: ${escape(safe.basePortions)}`, '',
-    '## Ingredients', ...safe.ingredients.map(line => `- ${escape(line.quantity)} ${escape(line.unit)} — ${escape(line.ingredientId)}`), '',
+    '## Ingredients', ...safe.ingredients.map(line => `- ${escape(line.quantity)} ${escape(line.unit)} — ${escape(line.ingredientId)}${line.qualityHint ? ` (${escape(line.qualityHint)})` : ''}${line.substitutions.length ? `; substitutes: ${line.substitutions.map(escape).join(', ')}` : ''}`), '',
     '## Detailed instructions', escape(safe.instructions.detailed), '', '## Concise instructions', escape(safe.instructions.concise), '',
     '## Timing (minutes)', ...Object.entries(safe.timing).filter(([, value]) => value !== null).map(([key, value]) => `- ${key}: ${value}`), '',
-    '## Equipment', ...safe.equipment.map(item => `- ${escape(item)}`), '', `Yield: ${escape(safe.yield)}`, `Storage: ${escape(safe.storage)}`, '',
+    '## Equipment', ...safe.equipment.map(item => `- ${escape(item)}`), '', `Yield: ${escape(safe.yield)}`, `Storage: ${escape(safe.storage)}`, `Reheating: ${escape(safe.reheat)}`, '',
   ];
   for (const [locale, translation] of Object.entries(safe.translations)) {
     lines.push(`## ${escape(locale)} — ${escape(translation.title)}`, '', escape(translation.instructions.detailed), '', escape(translation.instructions.concise), '');
