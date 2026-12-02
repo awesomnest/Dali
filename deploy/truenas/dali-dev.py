@@ -33,8 +33,10 @@ def load_manifest(manifest, tag=None):
             or not re.fullmatch(r'[0-9a-f]{40}', commit)
             or match[2] != commit[:12] or int(match[1]) != manifest['run']):
         raise ValueError('Invalid dev release manifest')
+    if manifest.get('layout') != 'direct-http':
+        raise ValueError('This dev release predates direct HTTP. Wait for the next TrueNAS release.')
     images = manifest['images']
-    for key in ('db', 'api', 'proxy', 'redis'):
+    for key in ('db', 'api', 'redis'):
         name = f'{IMAGE_PREFIX}{key}' if key != 'redis' else 'docker.io/library/redis'
         if not re.fullmatch(re.escape(name) + r'@sha256:[0-9a-f]{64}', images[key]):
             raise ValueError(f'Invalid image digest in manifest for {key}')
@@ -58,7 +60,7 @@ def latest_manifest():
 
 def render(manifest, settings=None):
     values = {f'DALI_{key.upper()}_IMAGE': manifest['images'][key]
-              for key in ('db', 'api', 'proxy', 'redis')}
+              for key in ('db', 'api', 'redis')}
     if settings:
         values.update(settings)
 
@@ -79,10 +81,6 @@ def init(directory, args):
         raise ValueError('Supply a specific NAS IPv4 address and a valid port')
     if not re.fullmatch(r'[a-z](?:[-a-z0-9]{0,38}[a-z0-9])?', args.app):
         raise ValueError('Invalid TrueNAS app name')
-    tls = Path(args.tls_dir).resolve(strict=True)
-    for filename in ('fullchain.pem', 'privkey.pem'):
-        if not (tls / filename).is_file():
-            raise ValueError(f'Missing TLS file: {filename}')
     directory.mkdir(mode=0o700)
     postgres, migrator, runtime, redis = (secrets.token_hex(32) for _ in range(4))
     encryption = base64.b64encode(secrets.token_bytes(32)).decode('ascii')
@@ -100,9 +98,16 @@ def init(directory, args):
         with (directory / filename).open('x', encoding='utf-8') as file:
             file.writelines(f'{name}={value}\n' for name, value in variables.items())
     (directory / 'local.json').write_text(json.dumps({
-        'app': args.app, 'bind': str(bind), 'port': args.port, 'tls_dir': str(tls),
+        'app': args.app, 'bind': str(bind), 'port': args.port,
     }) + '\n', encoding='utf-8')
     print(f'Created configuration in {directory}')
+
+
+def render_installation(manifest, directory, local):
+    return render(manifest, {
+        'DALI_CONFIG_DIR': directory,
+        'DALI_BIND_IP': local['bind'], 'DALI_PORT': local['port'],
+    })
 
 
 def deploy(directory, install):
@@ -120,10 +125,7 @@ def deploy(directory, install):
         if not install and manifest['run'] <= json.loads(state.read_text())['run']:
             print('DALI dev is up to date')
             return
-        yaml = render(manifest, {
-            'DALI_CONFIG_DIR': directory, 'DALI_TLS_DIR': local['tls_dir'],
-            'DALI_BIND_IP': local['bind'], 'DALI_PORT': local['port'],
-        })
+        yaml = render_installation(manifest, directory, local)
         options = {'custom_compose_config_string': yaml}
         if install:
             options.update(app_name=local['app'], custom_app=True)
@@ -148,10 +150,9 @@ def main():
     setup = actions.add_parser('init')
     setup.add_argument('directory', type=Path)
     setup.add_argument('--bind', required=True)
-    setup.add_argument('--tls-dir', required=True)
-    setup.add_argument('--port', type=int, default=8443)
+    setup.add_argument('--port', type=int, default=8080)
     setup.add_argument('--app', default='dali-dev')
-    for action in ('install', 'update'):
+    for action in ('install', 'update', 'yaml'):
         actions.add_parser(action).add_argument('directory', type=Path)
     args = parser.parse_args()
     if args.action == 'release-yaml':
@@ -159,7 +160,12 @@ def main():
     elif args.action == 'init':
         init(args.directory.resolve(), args)
     else:
-        deploy(args.directory.resolve(strict=True), args.action == 'install')
+        directory = args.directory.resolve(strict=True)
+        if args.action == 'yaml':
+            local = json.loads((directory / 'local.json').read_text(encoding='utf-8'))
+            print(render_installation(latest_manifest(), directory, local), end='')
+        else:
+            deploy(directory, args.action == 'install')
 
 
 if __name__ == '__main__':

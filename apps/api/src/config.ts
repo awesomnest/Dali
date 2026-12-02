@@ -4,10 +4,22 @@ export interface Config {
   databaseUrl: string;
   redisUrl: string;
   trustProxy: boolean;
+  serveWeb: boolean;
+  secureCookies: boolean;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
-  if (env.TRUST_PROXY !== undefined && !['true', 'false'].includes(env.TRUST_PROXY)) throw new Error('TRUST_PROXY must be true or false');
+  for (const name of ['TRUST_PROXY', 'DALI_SERVE_WEB', 'COOKIE_SECURE'] as const) {
+    if (env[name] !== undefined && !['true', 'false'].includes(env[name])) {
+      throw new Error(`${name} must be true or false`);
+    }
+  }
+  if (env.DALI_SERVE_WEB === 'true' && env.TRUST_PROXY === 'true') {
+    throw new Error('DALI_SERVE_WEB requires TRUST_PROXY=false');
+  }
+  if (env.COOKIE_SECURE === 'false' && env.NODE_ENV === 'production' && env.DALI_SERVE_WEB !== 'true') {
+    throw new Error('Production API cookies require Secure outside the direct web deployment');
+  }
   const port = Number(env.API_PORT ?? '3000');
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error('API_PORT must be an integer between 1 and 65535');
@@ -34,5 +46,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     databaseUrl: env.DATABASE_URL!,
     redisUrl: env.REDIS_URL!,
     trustProxy: env.TRUST_PROXY === 'true',
+    serveWeb: env.DALI_SERVE_WEB === 'true',
+    secureCookies: env.COOKIE_SECURE !== 'false',
   };
 }

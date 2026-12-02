@@ -14,8 +14,9 @@ spec.loader.exec_module(dali)
 def release(run, digit):
     return {
         'run': run, 'tag': f'dev-{run}-{digit * 12}', 'commit': digit * 40,
+        'layout': 'direct-http',
         'images': {key: f'ghcr.io/awesomnest/dali-{key}@sha256:{digit * 64}'
-                   for key in ('api', 'db', 'proxy')} | {
+                   for key in ('api', 'db')} | {
                        'redis': f'docker.io/library/redis@sha256:{digit * 64}',
                    },
     }
@@ -36,12 +37,18 @@ class DevReleaseTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             dali.load_manifest(manifest)
 
+    def test_manifest_from_the_proxy_release_is_rejected(self):
+        manifest = release(4, 'a')
+        del manifest['layout']
+        with self.assertRaisesRegex(ValueError, 'predates direct HTTP'):
+            dali.load_manifest(manifest)
+
     def test_update_preserves_release_state_until_truenas_job_succeeds(self):
         older, newer = release(4, 'a'), release(5, 'b')
         with tempfile.TemporaryDirectory() as name:
             directory = Path(name)
             (directory / 'local.json').write_text(json.dumps({
-                'app': 'dali-dev', 'bind': '192.0.2.10', 'port': 8443, 'tls_dir': '/tmp/tls',
+                'app': 'dali-dev', 'bind': '192.0.2.10', 'port': 8080,
             }))
             with patch.object(dali, 'latest_manifest', return_value=older), patch.object(dali.subprocess, 'run') as midclt:
                 dali.deploy(directory, install=True)

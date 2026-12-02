@@ -47,6 +47,7 @@ jobs:
       - run: npm run security:audit
       - run: npx playwright install --with-deps chromium
       - run: npm run test:deployment
+      - run: sh scripts/truenas-smoke.sh
 
   publish-dev:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'awesomnest/Dali'
