@@ -56,3 +56,18 @@ button:disabled { cursor: wait; opacity: .7; }
 .guest-row button { align-self: end; justify-self: start; }
 .attendance-summary { display: flex; flex-wrap: wrap; gap: .75rem 2rem; margin: 0; }
 .attendance-summary dd { margin: .25rem 0 0; font-size: 1.4rem; font-weight: 700; }
+
+.settings-menu, .settings-body, .settings-group, .settings-entry { display: grid; gap: .85rem; }
+.household-form .settings-body { border: 0; padding: 0; }
+.settings-menu { margin-block: 1.25rem; }
+.settings-menu a { color: inherit; text-underline-offset: .2em; }
+.settings-path { padding: .9rem 0; }
+.settings-path h3 { margin-bottom: .65rem; }
+.settings-steps { margin: .25rem 0 .85rem; padding-inline-start: 1.5rem; }
+.settings-steps li { padding-block: .2rem; }
+.settings-steps li span + span { margin-inline-start: .65rem; font-size: .9rem; opacity: .8; }
+.settings-entry { padding: .65rem; }
+.settings-entry button, .settings-group > button { justify-self: start; }
+.settings-days { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.settings-back, .settings-step-switch { margin-top: .75rem; }
+.settings-step-switch button[aria-current] { border-width: 2px; text-decoration: underline; }

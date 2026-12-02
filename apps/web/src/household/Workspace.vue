@@ -7,6 +7,8 @@ import { messages, type Locale } from '../i18n';
 import Accounts from './Accounts.vue';
 import Attendance from './Attendance.vue';
 import Members from './Members.vue';
+import Preferences from '../settings/Preferences.vue';
+import { settingsMessages } from '../settings/messages';
 
 const props = defineProps<{ locale: Locale; user: User }>();
 const emit = defineEmits<{ accountChanged: [account: Account, passwordChanged: boolean] }>();
@@ -14,6 +16,7 @@ const t = computed(() => householdMessages[props.locale]);
 const base = computed(() => messages[props.locale]);
 const admin = computed(() => props.user.role === 'ADMIN');
 const profile = ref<Household>();
+const preferences = ref(false);
 const members = ref<Member[]>([]);
 const accounts = ref<Account[]>([]);
 const name = ref('');
@@ -78,6 +81,7 @@ function saveAccount(account: Account, passwordChanged: boolean) {
         <a href="#members-title">{{ t.members }}</a>
         <a v-if="admin" href="#accounts-title">{{ t.accounts }}</a>
         <a href="#attendance-title">{{ t.attendance }}</a>
+        <button type="button" aria-controls="preferences-title" :aria-expanded="preferences" @click="preferences = !preferences">{{ settingsMessages[locale].open }}</button>
       </nav>
       <section id="household-settings" class="household-panel" aria-labelledby="settings-title">
         <h2 id="settings-title" tabindex="-1">{{ t.settings }}</h2>
@@ -89,6 +93,7 @@ function saveAccount(account: Account, passwordChanged: boolean) {
         <p v-if="feedback === 'saved'" role="status">{{ t.saved }}</p>
         <p v-else-if="feedback" class="error" role="alert">{{ feedback === 'requestError' ? base.requestError : t[feedback] }}</p>
       </section>
+      <Preferences v-if="preferences" :locale="locale" />
       <Members :locale="locale" :admin="admin" :members="members" :accounts="accounts" @saved="saveMember" />
       <Accounts v-if="admin" :locale="locale" :accounts="accounts" @saved="saveAccount" />
       <Attendance :locale="locale" :members="members" />
