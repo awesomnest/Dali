@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
-import { auth, type User } from './auth';
+import { auth, type ClaimState, type User } from './auth';
 import { formatDate, messages, type Locale } from './i18n';
 
 type Theme = 'system' | 'light' | 'dark';
@@ -15,9 +15,11 @@ const t = computed(() => messages[app.locale]);
 const user = ref<User | null>(null);
 const email = ref('');
 const password = ref('');
+const claimCode = ref('');
+const claimState = ref<ClaimState>('claimed');
 const busy = ref(false);
 const loading = ref(true);
-const error = ref<'loginError' | 'requestError' | null>(null);
+const error = ref<'loginError' | 'requestError' | 'claimError' | null>(null);
 const today = computed(() => formatDate(new Date(), app.locale));
 
 watch(() => app.theme, (theme) => { document.documentElement.dataset.theme = theme; }, { immediate: true });
@@ -30,8 +32,31 @@ async function loadUser() {
 }
 onMounted(async () => {
   try { await loadUser(); }
-  catch { user.value = null; } finally { loading.value = false; }
+  catch {
+    user.value = null;
+    await loadClaimState();
+  } finally { loading.value = false; }
 });
+async function loadClaimState() {
+  try { claimState.value = (await auth.claimStatus()).state; }
+  catch { error.value = 'requestError'; }
+}
+async function claim() {
+  error.value = null;
+  busy.value = true;
+  try {
+    await auth.claim(claimCode.value, email.value, password.value, app.locale);
+    claimState.value = 'claimed';
+    await login();
+  } catch {
+    error.value = 'claimError';
+    await loadClaimState();
+  } finally {
+    password.value = '';
+    claimCode.value = '';
+    busy.value = false;
+  }
+}
 async function login() {
   error.value = null;
   busy.value = true;
@@ -77,6 +102,27 @@ async function changeLocale(event: Event) {
         <p>{{ t.foundation }}</p>
         <p>{{ t.signedIn }}: <strong>{{ user.email }}</strong></p>
         <button type="button" :disabled="busy" @click="logout">{{ t.signOut }}</button>
+      </template>
+      <template v-else-if="claimState === 'claimable'">
+        <h1>{{ t.claimTitle }}</h1>
+        <p id="claim-help">{{ t.claimHelp }}</p>
+        <form @submit.prevent="claim">
+          <label for="claim-code">{{ t.claimCode }}</label>
+          <input id="claim-code" v-model.trim="claimCode" name="claim-code" type="password"
+                 autocomplete="off" aria-describedby="claim-help" pattern="[0-9a-f]{32}" required>
+          <label for="claim-email">{{ t.email }}</label>
+          <input id="claim-email" v-model.trim="email" name="email" type="email" autocomplete="username" maxlength="254" required>
+          <label for="claim-password">{{ t.password }}</label>
+          <input id="claim-password" v-model="password" name="password" type="password"
+                 autocomplete="new-password" minlength="12" maxlength="1024" aria-describedby="claim-password-help" required>
+          <p id="claim-password-help">{{ t.claimPasswordHelp }}</p>
+          <button :disabled="busy" type="submit">{{ busy ? t.claiming : t.claimTitle }}</button>
+        </form>
+      </template>
+      <template v-else-if="claimState === 'unconfigured'">
+        <h1>{{ t.claimTitle }}</h1>
+        <p>{{ t.claimUnconfigured }}</p>
+        <button type="button" @click="loadClaimState">{{ t.retry }}</button>
       </template>
       <template v-else>
         <h1>{{ t.title }}</h1>

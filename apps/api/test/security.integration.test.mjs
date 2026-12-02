@@ -18,10 +18,10 @@ test('authentication, CSRF, role checks, rotation replay and audit atomicity', {
   try {
     assert.equal((await owner.query('SELECT count(*)::int AS n FROM users')).rows[0].n,0,'requires an empty test database');
     const password = 'synthetic-password-for-test'; const passwordHash=await hash(password,{type:argon2id});
-    const admin=randomUUID(), adult=randomUUID(), childId=randomUUID();
-    for (const [id,email,role] of [[admin,'admin@example.invalid','ADMIN'],[adult,'adult@example.invalid','ADULT'],[childId,'child@example.invalid','CHILD']]) await owner.query('INSERT INTO users (id,email,password_hash,role) VALUES($1,$2,$3,$4)',[id,email,passwordHash,role]);
+    const adminEmail = 'admin@example.invalid';
+    const claimCode = 'a'.repeat(32);
     const listener=createServer(); await new Promise(resolve=>listener.listen(0,'127.0.0.1',resolve)); const port=listener.address().port; await new Promise(resolve=>listener.close(resolve));
-    child=spawn(process.execPath,['dist/main.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,DATABASE_URL:runtimeUrl,REDIS_URL:redisUrl,API_HOST:'127.0.0.1',API_PORT:String(port),NODE_ENV:'test',COOKIE_SECURE:'false',PRIVACY_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64')},stdio:'ignore'});
+    child=spawn(process.execPath,['dist/main.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,DATABASE_URL:runtimeUrl,REDIS_URL:redisUrl,API_HOST:'127.0.0.1',API_PORT:String(port),NODE_ENV:'test',COOKIE_SECURE:'false',DALI_CLAIM_CODE:claimCode,PRIVACY_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64')},stdio:'ignore'});
     const base=`http://127.0.0.1:${port}`;
     for(let i=0;i<100;i++){ try {if((await fetch(base+'/health')).ok)break;}catch{} await new Promise(resolve=>setTimeout(resolve,100)); }
     let jar={};
@@ -36,6 +36,26 @@ test('authentication, CSRF, role checks, rotation replay and audit atomicity', {
     assert.equal((await request('/auth/me')).status,401);
     let tokenResponse=await request('/auth/csrf'); let token=await tokenResponse.json(); assert.equal(token.csrfToken,jar.dali_csrf);
     assert.match(tokenResponse.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);
+    assert.deepEqual(await (await request('/auth/claim')).json(), {state:'claimable'});
+    const claim = {code:claimCode,email:adminEmail,password,locale:'sk'};
+    assert.equal((await request('/auth/claim','POST',claim,false)).status,403);
+    assert.equal((await request('/auth/claim','POST',{...claim,code:'b'.repeat(32)})).status,403);
+    await assert.rejects(runtime.query("INSERT INTO users (id,email,password_hash,role) VALUES($1,$2,$3,'ADMIN')",
+      [randomUUID(),adminEmail,passwordHash]), e=>e.code==='42501');
+    const attempts = await Promise.all([request('/auth/claim','POST',claim),request('/auth/claim','POST',claim)]);
+    assert.deepEqual(attempts.map(r=>r.status).sort(),[200,409]);
+    const accounts = (await owner.query('SELECT id,email,role,locale FROM users')).rows;
+    assert.equal(accounts.length,1);
+    const admin = accounts[0].id;
+    assert.deepEqual(accounts[0],{id:admin,email:adminEmail,role:'ADMIN',locale:'sk'});
+    assert.deepEqual(await (await request('/auth/claim')).json(), {state:'claimed'});
+    assert.equal((await request('/auth/claim','POST',{...claim,email:'other@example.invalid'})).status,409);
+    const bootstrapAudit = (await owner.query("SELECT actor_id,metadata FROM audit_events WHERE action='admin.bootstrap'")).rows;
+    assert.deepEqual(bootstrapAudit,[{actor_id:admin,metadata:{}}]);
+    for (const [email,role] of [['adult@example.invalid','ADULT'],['child@example.invalid','CHILD']]) {
+      await owner.query('INSERT INTO users (id,email,password_hash,role) VALUES($1,$2,$3,$4)',[randomUUID(),email,passwordHash,role]);
+    }
+
     assert.equal((await request('/auth/login','POST',{email:'admin@example.invalid',password},false)).status,403);
     assert.equal((await request('/auth/login','POST',{email:'admin@example.invalid',password:'incorrect'})).status,401);
     const initialLogin = await request('/auth/login','POST',{email:'admin@example.invalid',password});

@@ -5,6 +5,7 @@ import { hash, verify, argon2id } from 'argon2';
 import pg from 'pg';
 import { createClient } from 'redis';
 import { loadConfig } from './config.js';
+import { adminEmail, adminPassword, claimInitialAdmin } from './initial-admin.js';
 import { PrivacyService } from './privacy/service.js';
 
 const config = loadConfig(process.env);
@@ -76,6 +77,43 @@ export class AuthController {
   getCsrf(@Res({passthrough:true}) res: Response): {csrfToken:string} {
     const token = random(); cookie(res, 'dali_csrf', token, 3600); return {csrfToken:token};
   }
+  @Get('claim')
+  @ApiOkResponse({schema:{type:'object',required:['state'],properties:{state:{type:'string',enum:['claimable','unconfigured','claimed']}}}})
+  @ApiOperation({summary:'Check whether this installation can be claimed'})
+  async claimStatus(): Promise<{state: 'claimable' | 'unconfigured' | 'claimed'}> {
+    const { rowCount } = await pool.query('SELECT 1 FROM users LIMIT 1');
+    return {state: rowCount ? 'claimed' : config.claimCode ? 'claimable' : 'unconfigured'};
+  }
+
+  @Post('claim') @HttpCode(200) @ApiHeader({name:'X-CSRF-Token',required:true})
+  @ApiBody({schema:{type:'object',required:['code','email','password','locale'],properties:{
+    code:{type:'string',format:'password',minLength:32,maxLength:32},
+    email:{type:'string',format:'email',maxLength:254},
+    password:{type:'string',format:'password',minLength:12,maxLength:1024},
+    locale:{type:'string',enum:['en','sk']},
+  }}})
+  @ApiOperation({summary:'Create the first administrator using the local setup code'})
+  @ApiOkResponse({schema:{type:'object',properties:{ok:{type:'boolean'}}}})
+  async claim(@Req() req: Request, @Body() input: unknown): Promise<{ok:boolean}> {
+    csrf(req);
+    const body = object(input,['code','email','password','locale']);
+    const {code, password, locale} = body;
+    const email = adminEmail(body.email);
+    if (!email || !adminPassword(password) || (locale !== 'en' && locale !== 'sk') || typeof code !== 'string' || !/^[0-9a-f]{32}$/.test(code)) {
+      throw new HttpException('Invalid request', 400);
+    }
+    if (!config.claimCode) throw new HttpException('Server claiming is disabled', 403);
+    // Use a single rate-limit bucket per client for claims, regardless of the supplied email.
+    await limit(req, 'server-claim');
+    if (!timingSafeEqual(Buffer.from(config.claimCode), Buffer.from(code))) {
+      throw new HttpException('Invalid claim code', 403);
+    }
+    if (!await claimInitialAdmin(pool, email, password, locale)) {
+      throw new HttpException('Server already claimed', 409);
+    }
+    return {ok:true};
+  }
+
   @Post('login') @HttpCode(200) @ApiHeader({name:'X-CSRF-Token',required:true}) @ApiOkResponse({schema:{type:'object',properties:{ok:{type:'boolean'}}}})
   @ApiBody({schema:{type:'object',required:['email','password'],properties:{email:{type:'string'},password:{type:'string',format:'password'}}}})
   async login(@Req() req: Request, @Res({passthrough:true}) res: Response, @Body() input: unknown): Promise<{ok:boolean}> {
@@ -90,6 +128,9 @@ export class AuthController {
     const token = random(); const refreshToken = random(); const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      // A local password reset must revoke this session or make the old hash unusable.
+      const current = await client.query('SELECT 1 FROM users WHERE id=$1 AND password_hash=$2 FOR SHARE', [user.id, user.password_hash]);
+      if (!current.rowCount) throw unauthorized();
       await client.query("INSERT INTO auth_sessions(id,family_id,user_id,token_hash,access_hash,access_expires_at,expires_at,family_expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '15 minutes',now()+interval '7 days',now()+interval '30 days')", [randomUUID(),randomUUID(),user.id,digest(refreshToken),digest(token)]);
       await audit(client,user.id,'auth.login'); await client.query('COMMIT');
     } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
@@ -102,8 +143,10 @@ export class AuthController {
     const client = await pool.connect(); let next: string | undefined; let nextAccess: string | undefined; let replay = false;
     try {
       await client.query('BEGIN');
-      const family = await client.query<{family_id:string}>('SELECT family_id FROM auth_sessions WHERE token_hash=$1', [digest(token)]);
+      const family = await client.query<{family_id:string;user_id:string}>('SELECT family_id,user_id FROM auth_sessions WHERE token_hash=$1', [digest(token)]);
       if (!family.rowCount) throw unauthorized();
+      // Password recovery holds an exclusive lock on the user while revoking sessions.
+      await client.query('SELECT 1 FROM users WHERE id=$1 FOR SHARE', [family.rows[0].user_id]);
       // Serialize all rotations, replays and logout for this family before locking rows.
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [family.rows[0].family_id]);
       const found = await client.query<{family_id:string;user_id:string;consumed_at:Date|null;revoked_at:Date|null;expired:boolean;family_expires_at:Date}>("SELECT family_id,user_id,consumed_at,revoked_at,(expires_at<=now() OR family_expires_at IS NULL OR family_expires_at<=now()) AS expired,family_expires_at FROM auth_sessions WHERE token_hash=$1 FOR UPDATE",[digest(token)]);

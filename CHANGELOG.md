@@ -7,6 +7,7 @@ All notable changes are documented here following Keep a Changelog. No applicati
 - Add E0.1 Vue shell, database roles and initial migration, admin bootstrap, authenticated queue, and Compose deployment scaffolding. Deployment gate remains open pending full verification.
 
 ### Added
+- Claim a fresh server in the browser with a local setup code and recover an existing admin password from the host.
 - Publish digest-pinned dev releases after CI passes on main, with a TrueNAS custom app and scheduled updater.
 - Renew short-lived access sessions with rotating, bounded refresh cookies and cross-tab coordination.
 - Add M0 CI commands, evidence policy, integration and deployment checks, and a maintainer review checklist.
