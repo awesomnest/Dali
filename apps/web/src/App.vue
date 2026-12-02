@@ -1,31 +1,97 @@
 <script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
+import { auth, type User } from './auth';
+import { formatDate, messages, type Locale } from './i18n';
 
-const useAppStore = defineStore('app', {
-  state: () => ({ locale: 'en' as 'en' | 'sk' }),
+type Theme = 'system' | 'light' | 'dark';
+const useAppStore = defineStore('app', () => {
+  const locale = ref<Locale>('en');
+  const theme = ref<Theme>('system');
+  return { locale, theme };
 });
 const app = useAppStore();
-const text = {
-  en: { title: 'Household food, thoughtfully organised.', description: 'DALI is being prepared for your household. Food management and planning features will arrive in later milestones.', language: 'Language', status: 'Foundation in progress' },
-  sk: { title: 'Potraviny v domácnosti prehľadne.', description: 'DALI sa pripravuje pre vašu domácnosť. Správa potravín a plánovanie pribudnú v ďalších etapách.', language: 'Jazyk', status: 'Základy vo vývoji' },
-};
+const t = computed(() => messages[app.locale]);
+const user = ref<User | null>(null);
+const email = ref('');
+const password = ref('');
+const busy = ref(false);
+const loading = ref(true);
+const error = ref<'loginError' | 'requestError' | null>(null);
+const today = computed(() => formatDate(new Date(), app.locale));
+
+watch(() => app.theme, (theme) => { document.documentElement.dataset.theme = theme; }, { immediate: true });
+watch(() => app.locale, (locale) => { document.documentElement.lang = locale; }, { immediate: true });
+
+async function loadUser() {
+  const current = await auth.me();
+  user.value = current;
+  app.locale = current.locale;
+}
+onMounted(async () => {
+  try { await loadUser(); }
+  catch {
+    try { await auth.refresh(); await loadUser(); } catch { user.value = null; }
+  } finally { loading.value = false; }
+});
+async function login() {
+  error.value = null;
+  busy.value = true;
+  try { await auth.login(email.value, password.value); password.value = ''; await loadUser(); }
+  catch { password.value = ''; error.value = 'loginError'; }
+  finally { busy.value = false; }
+}
+async function logout() {
+  error.value = null;
+  busy.value = true;
+  try { await auth.logout(); user.value = null; email.value = ''; }
+  catch { error.value = 'requestError'; }
+  finally { busy.value = false; }
+}
+async function changeLocale(event: Event) {
+  const selected = (event.target as HTMLSelectElement).value as Locale;
+  const previous = app.locale;
+  app.locale = selected;
+  if (!user.value) return;
+  try { user.value = await auth.setLocale(selected); }
+  catch { app.locale = previous; error.value = 'requestError'; }
+}
 </script>
 
 <template>
-  <div class="shell" :lang="app.locale">
+  <div class="shell">
     <header>
-      <a class="brand" href="/" aria-label="DALI home">DALI<span aria-hidden="true">.</span></a>
-      <label class="language">{{ text[app.locale].language }}
-        <select v-model="app.locale">
-          <option value="en">English</option>
-          <option value="sk">Slovenčina</option>
-        </select>
-      </label>
+      <a class="brand" href="/" :aria-label="t.home">DALI<span aria-hidden="true">.</span></a>
+      <div class="preferences">
+        <label>{{ t.language }}
+          <select :value="app.locale" @change="changeLocale"><option value="en">English</option><option value="sk">Slovenčina</option></select>
+        </label>
+        <label>{{ t.theme }}
+          <select v-model="app.theme"><option value="system">{{ t.system }}</option><option value="light">{{ t.light }}</option><option value="dark">{{ t.dark }}</option></select>
+        </label>
+      </div>
     </header>
     <main>
-      <p class="eyebrow">{{ text[app.locale].status }}</p>
-      <h1>{{ text[app.locale].title }}</h1>
-      <p class="description">{{ text[app.locale].description }}</p>
+      <p v-if="loading" role="status">{{ t.loading }}</p>
+      <template v-else-if="user">
+        <p class="eyebrow">{{ t.today }} · {{ today }}</p>
+        <h1>{{ t.welcome }}</h1>
+        <p>{{ t.foundation }}</p>
+        <p>{{ t.signedIn }}: <strong>{{ user.email }}</strong></p>
+        <button type="button" :disabled="busy" @click="logout">{{ t.signOut }}</button>
+      </template>
+      <template v-else>
+        <h1>{{ t.title }}</h1>
+        <p>{{ t.subtitle }}</p>
+        <form @submit.prevent="login">
+          <label for="email">{{ t.email }}</label>
+          <input id="email" v-model.trim="email" name="email" type="email" autocomplete="username" required>
+          <label for="password">{{ t.password }}</label>
+          <input id="password" v-model="password" name="password" type="password" autocomplete="current-password" required>
+          <button :disabled="busy" type="submit">{{ busy ? t.signingIn : t.signIn }}</button>
+        </form>
+      </template>
+      <p v-if="error" class="error" role="alert">{{ t[error] }}</p>
     </main>
   </div>
 </template>
