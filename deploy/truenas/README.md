@@ -1,29 +1,30 @@
 # DALI dev on TrueNAS SCALE
 
-Use this channel for a test instance on TrueNAS SCALE 25.10 or later (x86-64, Docker Apps enabled). Use synthetic data. The dev channel follows `main`, including database migrations, and can restart your instance during an update.
+Use this channel for a test instance on TrueNAS SCALE 25.10 or later (x86-64, Docker Apps enabled). Use synthetic data. Dev releases follow `main` and can restart your test instance when applied.
 
-## Release pipeline
+## Install via YAML
 
-Every push to `main`, including a merge, runs the normal CI checks. When they pass, GitHub Actions publishes one prerelease for that run. It pushes the database and bundled web/API images to GHCR, then publishes `dali-dev.json` and `dali-truenas.yaml`. Both files pin all three images by digest. The updater chooses the highest completed build number, including when releases finish out of order.
-
-The first release is available after this workflow is merged and passes in `main`. For anonymous pulls on your NAS, the `dali-db` and `dali-api` packages must be public. Check that the packages are linked to `awesomnest/Dali` and grant this repository Actions write access if your organization requires it. For private images, configure GHCR credentials with package read permission in TrueNAS Apps before installing. The release manifest itself is public.
-
-## Install on your NAS
-
-1. In TrueNAS, enable **Apps** and choose the Apps pool. Create a dataset for the updater and its configuration, for example `/mnt/tank/apps/dali-dev`. Give write access only to root. Keep the same app name and Apps pool during updates so the database and Redis volumes remain attached.
-2. In a root shell on TrueNAS, save `dali-dev.py` and `compose.yaml` from this directory next to each other. Review the files before running them. Replace the dataset path and LAN IP in this example. You can choose a different unused published port with `--port`.
+1. Enable **Apps** and choose the Apps pool. Under one parent dataset, such as `/mnt/tank/apps/dali-dev`, create **`postgres`** and **`redis`** child datasets. Give PostgreSQL and Redis write access to their own datasets. The Alpine images use `70:70` for PostgreSQL and `999:1000` for Redis. Keep the parent and `config/` writable only by trusted administrators. If you already installed a prerelease with Docker named volumes, keep its existing volume definitions until you have backed up and restored its data into the new datasets.
+2. Download `dali-truenas.yaml` and `dali-dev.sh` from the [latest dev prerelease](https://github.com/awesomnest/Dali/releases). The YAML already pins the released images. You can reuse the four env files from an earlier DALI setup, create them yourself, or generate them with the shell helper. On a fresh setup, set the dataset ownership and generate the files from the parent dataset as root:
 
    ```sh
    cd /mnt/tank/apps/dali-dev
-   base=https://raw.githubusercontent.com/awesomnest/Dali/main/deploy/truenas
-   curl -fSLO "$base/dali-dev.py"
-   curl -fSLO "$base/compose.yaml"
-   python3 dali-dev.py init ./config --bind 192.168.1.20
-   python3 dali-dev.py install ./config
+   chown 70:70 postgres
+   chown 999:1000 redis
+   sh dali-dev.sh init ./config
    ```
 
-   `init` generates and saves distinct database, Redis, and encryption secrets in root-only files. Back them up alongside the database. The custom app appears as `dali-dev` in **Apps → Installed**. Visit `http://192.168.1.20:8080/api/ready` with your NAS address and configured port. The bundled web/API service is the only service with a published port.
-3. Bootstrap the first admin once from the same directory while the app is running. Replace the example email. Enter a unique password of at least 12 characters with terminal echo off, press Enter, then Ctrl-D.
+   The helper creates `db.env`, `redis.env`, `migrate.env` and `api.env` under `config/`. Back up these files alongside the database. If you prepare the files yourself, use separate random passwords and keep the values in the connection URLs consistent with the server settings.
+
+   | File | Settings |
+   |---|---|
+   | `db.env` | `POSTGRES_USER=postgres`, `POSTGRES_DB=dali`, `POSTGRES_PASSWORD`, `DALI_MIGRATOR_PASSWORD`, `DALI_RUNTIME_PASSWORD` |
+   | `redis.env` | `REDIS_PASSWORD` |
+   | `migrate.env` | `DATABASE_URL=postgresql://dali_migrator:<migrator-password>@db:5432/dali` |
+   | `api.env` | `DATABASE_URL=postgresql://dali_runtime:<runtime-password>@db:5432/dali`, `REDIS_URL=redis://:<redis-password>@redis:6379`, `PRIVACY_ENCRYPTION_KEY` from `openssl rand -base64 32` |
+3. Edit `dali-truenas.yaml`. Replace `/mnt/tank/apps/dali-dev` with your parent dataset path. In the published port and `x-portals` settings, replace `127.0.0.1` with your NAS LAN IP. Leave the loopback address in the container health check. The default published port is **18482**, separate from the TrueNAS management UI and MONET's **18480**. If 18482 is in use, choose a free port and change both places.
+4. Open **Apps → Discover → Install via YAML**, name the app `dali-dev`, and paste the edited YAML. Save the exact YAML as `config/installed.yaml` for the bootstrap command and optional updates. Open the **Web UI** portal, or check `http://<nas-ip>:18482/api/ready`.
+5. Bootstrap the first admin once from the same directory while the app is running. Replace the example email. Enter a unique password of at least 12 characters with terminal echo off, press Enter, then Ctrl-D.
 
    ```sh
    (stty -echo; trap 'stty echo' EXIT HUP INT TERM; \
@@ -32,24 +33,20 @@ The first release is available after this workflow is merged and passes in `main
        npm run bootstrap --workspace @dali/api)
    ```
 
-   With a custom app name, use `ix-<your-app-name>` as the Compose project. Then open the app URL and sign in.
+   With a different app name, use `ix-<your-app-name>` as the Compose project. Then open the app and sign in.
 
-For **Install via YAML** instead, run `init` as above and then `python3 dali-dev.py yaml ./config` to render the current release using your settings. Paste the output into TrueNAS and install it as `dali-dev`. Save the exact YAML as `config/installed.yaml` for the bootstrap command. Once the app is ready, save that release's `dali-dev.json` as `config/installed.json` to enroll it in updates.
-
-On plain LAN HTTP, browsers can accept the test instance's cookies. Browsers that require a secure context for Web Locks will ask you to sign in again after the access session expires. When you put Cloudflare Tunnel in front of DALI, set the tunnel origin to `http://<nas-lan-ip>:8080` (or your configured port). Set `COOKIE_SECURE=true` in `config/api.env` and redeploy before making the app available externally. Use the Cloudflare HTTPS URL to sign in once Secure cookies are enabled.
-
-If you installed an earlier TrueNAS release with nginx, replace the local `dali-dev.py` and `compose.yaml` with both files from this release before running `update`. Keep `config/` and the existing app name. If your old external port was 8443, the updated app stays on that port and uses `http://`. Your stored credentials and named volumes carry over.
+The dev image serves the web UI and API directly over HTTP. Browsers that require a secure context for Web Locks may ask you to sign in again when the access session expires. When you add Cloudflare Tunnel, use `http://<nas-ip>:18482` (or your chosen port) as the origin. Set `COOKIE_SECURE=true` in `config/api.env` and redeploy before making the app available externally. Use the Cloudflare HTTPS URL to sign in with Secure cookies.
 
 ## Follow dev releases
 
-Test the updater once in a root shell:
+Every update to `main` that passes CI publishes a prerelease with the database, bundled web/API, and Redis digests in `dali-truenas.yaml` and `dali-dev.json`. For private GHCR packages, configure registry credentials with package read permission in TrueNAS Apps.
+
+To update manually, download the new YAML, carry over the same dataset paths, app name, port, and env files, then use **Apps → Installed → Edit**. Wait for the migration job and check readiness before signing in. Keep `config/installed.yaml` in sync with what you pasted.
+
+For automatic updates, save that release's `dali-dev.json` alongside `config/installed.yaml` as `config/installed.json`. In **System Settings → Advanced → Cron Jobs**, schedule the following command as root every 15 minutes. It uses `curl`, `jq`, `flock` and TrueNAS `midclt`.
 
 ```sh
-python3 /mnt/tank/apps/dali-dev/dali-dev.py update /mnt/tank/apps/dali-dev/config
+sh /mnt/tank/apps/dali-dev/dali-dev.sh update /mnt/tank/apps/dali-dev/config dali-dev
 ```
 
-In **System Settings → Advanced → Cron Jobs**, add the same command with absolute paths and run it as **root**. Use **Custom** with `*/15` in the minute field and `*` in the other fields to check every 15 minutes. Keep stderr visible for errors. The NAS needs outbound access to GitHub and the container registries to discover and pull releases. The app itself keeps working with the last installed images when those services are unreachable.
-
-When a newer build is available, the updater renders a new Compose YAML from the local template, updates the same TrueNAS app through `app.update`, and records the result in `config/installed.yaml` and `config/installed.json`. A run with the same or older build number leaves the app alone. The local template supplies service configuration while releases supply image digests, so review any service or storage changes in the newly attached `dali-truenas.yaml` before adopting them locally.
-
-Disable the cron job before troubleshooting or restoring a backup. If an update fails, inspect the TrueNAS Apps and job logs before retrying. Keep database and secret backups, particularly before testing schema changes. Rolling back containers alone cannot undo a database migration. See [deployment and recovery](../README.md).
+The job changes only the image references and applies the YAML to the same Custom App. Keep the saved YAML current after manual edits. Review new release YAML for service or storage changes and apply those manually. Disable any cron job from the earlier Python updater before using this one. Back up your datasets and secrets before testing schema changes. See [deployment and recovery](../README.md).
