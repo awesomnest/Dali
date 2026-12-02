@@ -11,6 +11,7 @@ test('requires authenticated database and Redis URLs', () => {
   assert.throws(() => loadConfig({}), /DATABASE_URL is required/);
   assert.throws(() => loadConfig({ ...valid, REDIS_URL: 'redis://localhost' }), /REDIS_URL/);
   assert.throws(() => loadConfig({ ...valid, DATABASE_URL: 'https://user:pass@example.com' }), /DATABASE_URL/);
+  assert.throws(() => loadConfig({ ...valid, REDIS_URL: 'redis://:example@localhost/not-a-db' }), /REDIS_URL/);
 });
 
 test('validates the listening port', () => {

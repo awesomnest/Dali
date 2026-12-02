@@ -18,7 +18,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     if (!value) throw new Error(`${name} is required`);
     try {
       const url = new URL(value);
-      if (!(protocols as readonly string[]).includes(url.protocol) || !url.hostname || !url.password) {
+      if (!(protocols as readonly string[]).includes(url.protocol) || !url.hostname || !url.password ||
+          (name === 'REDIS_URL' && !/^\/(?:\d+)?$/.test(url.pathname || '/'))) {
         throw new Error('invalid URL');
       }
     } catch {

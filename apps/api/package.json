@@ -4,15 +4,20 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "prisma generate && tsc -p tsconfig.json",
     "start": "node dist/main.js",
-    "test": "npm run build && node --test test/*.test.mjs"
+    "test": "npm run build && node --test test/*.test.mjs",
+    "migrate": "prisma migrate deploy",
+    "bootstrap": "node dist/bootstrap-admin.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
     "@nestjs/swagger": "^12.1.2",
+    "@prisma/client": "^6.19.3",
+    "argon2": "^0.44.0",
+    "bullmq": "^5.81.6",
     "pg": "^8.23.1",
     "redis": "^6.4.0",
     "reflect-metadata": "^0.2.2",
@@ -21,6 +26,7 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/pg": "^8.23.1",
+    "prisma": "^6.19.3",
     "typescript": "^5.8.0"
   }
 }
