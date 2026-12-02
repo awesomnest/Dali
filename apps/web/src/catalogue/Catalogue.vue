@@ -28,6 +28,7 @@ const conversions = ref<Record<ConversionKey, { value: string; uncertainty: stri
 function emptyConversions() { return Object.fromEntries(conversionKeys.map(key => [key, { value: '', uncertainty: '' }])) as Record<ConversionKey, { value: string; uncertainty: string }>; }
 const input = ref<HTMLInputElement>();
 const mergeTarget = ref(''); const mergeConfirmed = ref(false);
+const editingProductId = ref<string>();
 const productName = ref(''); const brand = ref(''); const quality = ref(''); const retailers = ref('');
 const productId = ref(''); const packageQuantity = ref(''); const packageUnit = ref('g'); const mapping = ref(''); const mappingConfirmed = ref(false);
 const candidateDescription = ref(''); const candidateSource = ref<'purchase' | 'import'>('purchase');
@@ -79,9 +80,13 @@ async function merge() {
   await run(async () => { await catalogue.merge(selected.value!.id, mergeTarget.value); selected.value = undefined;
     allIngredients.value = await catalogue.ingredients(); ingredients.value = await catalogue.ingredients(query.value); mergeTarget.value = ''; mergeConfirmed.value = false; feedback.value = 'saved'; });
 }
+function editProduct(product: Product) {
+  editingProductId.value = product.id; productName.value = product.name; brand.value = product.brand;
+  quality.value = product.quality; retailers.value = product.retailerAliases.join('\n');
+}
 async function createProduct() {
-  await run(async () => { const product = await catalogue.saveProduct({ name: productName.value, brand: brand.value, quality: quality.value, retailerAliases: lines(retailers.value) });
-    products.value = await catalogue.products(); productId.value = product.id; productName.value = ''; brand.value = ''; quality.value = ''; retailers.value = ''; feedback.value = 'saved'; });
+  await run(async () => { const product = await catalogue.saveProduct({ name: productName.value, brand: brand.value, quality: quality.value, retailerAliases: lines(retailers.value) }, editingProductId.value);
+    products.value = await catalogue.products(); productId.value = product.id; editingProductId.value = undefined; productName.value = ''; brand.value = ''; quality.value = ''; retailers.value = ''; feedback.value = 'saved'; });
 }
 async function createVariant() {
   await run(async () => { await catalogue.saveVariant({ productId: productId.value, packageQuantity: packageQuantity.value.replace(',', '.'), packageUnit: packageUnit.value,
@@ -160,12 +165,12 @@ void load();
       </form>
     </div>
     <h3>{{ t.products }}</h3>
-    <ul class="household-list"><li v-for="product in products" :key="product.id">{{ [product.brand, product.name].filter(Boolean).join(' ') }}</li></ul>
+    <ul class="household-list"><li v-for="product in products" :key="product.id"><span>{{ [product.brand, product.name].filter(Boolean).join(' ') }}</span><button type="button" :aria-label="`${t.edit} ${productLabel(product.id)}`" @click="editProduct(product)">{{ t.edit }}</button></li></ul>
     <form class="household-form" @submit.prevent="createProduct">
-      <h3>{{ t.addProduct }}</h3><div class="household-fields">
+      <h3>{{ editingProductId ? t.edit : t.addProduct }}</h3><div class="household-fields">
         <label>{{ t.name }}<input v-model.trim="productName" required></label><label>{{ t.brand }}<input v-model.trim="brand"></label>
         <label>{{ t.quality }}<input v-model.trim="quality"></label><label>{{ t.retailers }}<textarea v-model="retailers" :placeholder="t.oneLine"></textarea></label>
-      </div><button type="submit" :disabled="busy">{{ t.create }}</button>
+      </div><button type="submit" :disabled="busy">{{ editingProductId ? t.save : t.create }}</button>
     </form>
     <h3>{{ t.variants }}</h3>
     <ul class="household-list"><li v-for="variant in variants" :key="variant.id">
