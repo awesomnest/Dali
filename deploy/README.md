@@ -6,7 +6,13 @@ DALI E0.1 is a foundation, not a finished household application. Use TLS for rea
 
 1. Copy `.env.example` to `.env` and set unique long random secrets. The Compose values include raw database/Redis passwords and URL-encoded counterparts in the URLs; they must match. Do not commit the file. The database init script only runs on an empty volume. Do not use the example passwords.
 2. Build and fetch images: `docker compose build && docker compose pull db redis`. Start: `docker compose up -d`. Migrations run as `dali_migrator` before the API; the runtime role has no schema creation privileges. Visit `http://127.0.0.1:8080/` for local development. `http://127.0.0.1:8080/api/ready` tests PostgreSQL and Redis; `/api/health` is liveness and `/api/docs` is OpenAPI.
-3. Create the initial admin once using a secure terminal: `docker compose run --rm -e BOOTSTRAP_ADMIN_EMAIL=admin@example.invalid migrate sh -c 'npm run bootstrap --workspace @dali/api'`. Enter the password on standard input as requested. Use a real operator-selected email; never place a password in shell history or an environment file. A retry for the same email preserves the existing credential; a different email is refused. No public registration is enabled here.
+3. Create the initial admin once from a private terminal, replacing the email with the operator's address. The following subshell disables terminal echo and restores it on exit; after typing a password of at least 12 characters, press Enter, then Ctrl-D to send EOF. The command produces no password prompt:
+
+   ```sh
+   (stty -echo; trap 'stty echo' EXIT HUP INT TERM; docker compose run --rm -T -e BOOTSTRAP_ADMIN_EMAIL=admin@example.invalid migrate sh -c 'npm run bootstrap --workspace @dali/api')
+   ```
+
+   Never place a password in shell history or an environment file. A retry for the same email preserves the existing credential; a different email is refused. No public registration is enabled here.
 
 For HTTPS, place a trusted `fullchain.pem` and `privkey.pem` in a directory readable by the proxy's unprivileged user, set absolute `TLS_CERT_DIR` in `.env`, and run `docker compose -f compose.yaml -f compose.https.yaml up -d`. Port 443 is then exposed; the HTTP local binding is replaced. Protect the private key with host permissions and use a certificate valid for your hostname. Configure external DNS and renewal independently. HTTPS is required for real household data.
 
