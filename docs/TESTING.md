@@ -1,6 +1,6 @@
 # Testing strategy
 
-Use synthetic data only. M0 establishes commands (intended MONET-style npm run lint, npm test, npm run test:e2e, npm run build), CI, throwaway DB schemas, Redis and network-isolated test stack. No code or executable tests yet.
+Use synthetic data only. M0 establishes commands (intended MONET-style npm run lint, npm test, npm run test:e2e, npm run build), CI, throwaway DB schemas, Redis and network-isolated test stack. E0.1 provides `npm test` for API checks and `npm run build` for both workspaces. Database integration requires a fresh dedicated migrated database and the test URLs described in the API test. Full deployment and offline evidence remains pending in traceability.
 
 | Layer | Coverage |
 |---|---|

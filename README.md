@@ -4,9 +4,9 @@
 
 DALI (Dalí × deli) is an Awesomnest companion to [MONET](https://github.com/awesomnest/monet). It is independently usable, optionally integrates with MONET, and adds AI only after a complete local food-management foundation.
 
-**Status: M0 foundation in progress. The API currently exposes a local health endpoint.**
+**Status: M0 E0.1 in progress; deployment verification is incomplete.**
 
-For local API development, install Node.js 22 or newer and npm, run `npm ci`, and configure `DATABASE_URL` and `REDIS_URL` using `.env.example` as a reference. Supply authenticated PostgreSQL and Redis instances, then run `npm run build` and `npm start` with those variables exported. The API listens on `127.0.0.1:3000` by default. `/health` reports process liveness, `/ready` checks both dependencies, and `/docs` serves the OpenAPI interface. Run `npm test` for the configuration checks. Container orchestration, migrations, database roles, and deployment services are still pending.
+The workspace contains a NestJS API and Vue shell. With Node 22 and npm, run `npm ci`, `npm run build`, and `npm test`. The API exposes `/health`, `/ready`, and `/docs`; the web development server is started with `npm run dev:web`. Database migration and deployment require PostgreSQL and authenticated Redis. See [deployment and recovery](deploy/README.md) for configuration, bootstrap, HTTPS, upgrades and recovery. The E0.1 gate remains open until the checks recorded in [traceability](docs/TRACEABILITY.md) pass.
 
 - [Product vision](docs/PRODUCT_VISION.md)
 - [Requirements index](docs/REQUIREMENTS.md) and [roadmap](docs/ROADMAP.md)

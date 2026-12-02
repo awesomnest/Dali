@@ -4,8 +4,8 @@ Initial state: all implementation and tests pending. Update the row with PR, tes
 
 | Requirement | Epic | Status | Test evidence / PR |
 |---|---|---|---|
-| OPS-001 | [E0.1](milestones/M0_FOUNDATION.md) | In progress | API liveness and unavailable-dependency readiness smoke checks; deployment and migration checks pending |
-| OPS-002 | [E0.1](milestones/M0_FOUNDATION.md) | In progress | `npm test` checks connection settings; non-root API container smoke checked; roles and bootstrap pending |
+| OPS-001 | [E0.1](milestones/M0_FOUNDATION.md) | In progress | Node 22: web production build passed; API `/health`, `/docs`, `/ready` returned 200 with PostgreSQL and Redis; `/ready` returned 503 with Redis stopped. Initial migration SQL applied directly. Prisma migration, full image startup, clean upgrade and offline startup pending: Prisma engine download returned HTTP 403; Compose image build also failed at `npm ci` with npm “Exit handler never called”. |
+| OPS-002 | [E0.1](milestones/M0_FOUNDATION.md) | In progress | Node 22: configuration and isolated PostgreSQL integration tests passed, including concurrent bootstrap retries and runtime DDL denial; Compose rejected missing secrets, PostgreSQL/Redis started healthy and Redis ran as UID 999. Full image smoke and Prisma migration pending; `npm audit --omit=dev` reported four high findings in Prisma CLI dependencies. |
 | SEC-001 | [E0.2](milestones/M0_FOUNDATION.md) | Planned | Pending |
 | SEC-002 | [E0.2](milestones/M0_FOUNDATION.md) | Planned | Pending |
 | I18N-001 | [E0.2](milestones/M0_FOUNDATION.md) | Planned | Pending |
