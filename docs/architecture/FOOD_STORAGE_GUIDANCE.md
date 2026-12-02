@@ -1,0 +1,7 @@
+# Prepared food storage guidance
+
+A recorded use window is supplied by the household. DALI does not calculate a universal safe period from the preparation date. The `within-window` status means only that the recorded end has not passed. Safe handling, cooling, storage temperature, thawing and reheating remain relevant, and the status cannot establish food safety. If the use window or a valid preparation timestamp is missing, DALI reports the batch as unverifiable. After the recorded end it reports expired. Freezing records a storage move and retains the original preparation instant.
+
+Follow local food-safety guidance for cooling, refrigerating, freezing and reheating leftovers. Authorities provide different guidance depending on food, storage and jurisdiction. [UK Food Standards Agency: cooking and leftovers](https://www.food.gov.uk/safety-hygiene/cooking-your-food?ContensisTextOnly=true) · [USDA: handling leftovers safely](https://ask.fsis.usda.gov/article/How-do-I-handle-leftovers-safely/)
+
+A use-by date relates to safety. Do not eat, cook or freeze food after its use-by date even when it looks or smells fine. A best-before date indicates quality. Generic raw-ingredient shelf-life notes are indicative and do not track individual product dates. [UK Food Standards Agency: food date labels](https://www.food.gov.uk/print/pdf/node/271#page=1) · [UK Food Standards Agency: botulism](https://www.food.gov.uk/safety-hygiene/botulism-clostridium-botulinum)
