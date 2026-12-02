@@ -9,12 +9,25 @@
     "build": "npm run build --workspaces --if-present",
     "start": "npm run start --workspace @dali/api",
     "test": "npm run test --workspaces --if-present",
-    "dev:web": "npm run dev --workspace @dali/web"
+    "dev:web": "npm run dev --workspace @dali/web",
+    "lint": "eslint . && tsc -p apps/api/tsconfig.json --noEmit && npm exec --workspace @dali/web -- vue-tsc --noEmit",
+    "test:integration": "sh scripts/integration.sh",
+    "check:evidence": "node scripts/check-evidence.mjs",
+    "security:audit": "npm audit --audit-level=high",
+    "test:e2e": "playwright test tests/e2e",
+    "test:deployment": "sh scripts/compose-smoke.sh"
   },
   "engines": {
     "node": ">=22"
   },
   "scarfSettings": {
     "enabled": false
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "typescript-eslint": "^8.74.0"
   }
 }

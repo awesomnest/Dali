@@ -7,6 +7,7 @@ All notable changes are documented here following Keep a Changelog. No applicati
 - Add E0.1 Vue shell, database roles and initial migration, admin bootstrap, authenticated queue, and Compose deployment scaffolding. Deployment gate remains open pending full verification.
 
 ### Added
+- Add M0 CI commands, evidence policy, integration and deployment checks, and a maintainer review checklist.
 - Add local rotating sessions, CSRF defenses, role checks and audited privacy settings, plus a bilingual sign-in shell with theme selection. E0.2 verification remains in progress.
 - Initial NestJS API workspace with liveness and dependency readiness endpoints, validated connection settings, OpenAPI documentation, configuration tests, and a non-root container image.
 - Product vision, requirements, architecture, milestone epics, traceability, test strategy and synthetic example.

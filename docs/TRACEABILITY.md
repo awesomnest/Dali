@@ -10,7 +10,7 @@ Initial state: all implementation and tests pending. Update the row with PR, tes
 | SEC-002 | [E0.2](milestones/M0_FOUNDATION.md) | In progress | Node 22 synthetic tests cover consent defaults and revocation, credential encryption and tampering, projection and audit rollback; integration covers privacy endpoint authorization and redaction. Browser sign-in/logout passed with the API on a Docker internal network; a direct outbound connection from that network was denied. No outbound transport exists; future emission-time consent and destination controls remain unverified. |
 | I18N-001 | [E0.2](milestones/M0_FOUNDATION.md) | In progress | Node 22 message and formatting unit checks pass; Chromium verified Slovak selection persists after reload. Timezone coverage and complete route/notification coverage remain open. |
 | UI-001 | [E0.2](milestones/M0_FOUNDATION.md) | In progress | Node 22 web build passes; Chromium through nginx verified login/logout and visible focus; 375px and 1280px layouts had no horizontal overflow and light/dark/system base text contrast exceeded 4.5:1. Broader keyboard, component contrast, responsive and MONET design review remain open. |
-| OPS-003 | [E0.3](milestones/M0_FOUNDATION.md) | Planned | Pending |
+| OPS-003 | [E0.3](milestones/M0_FOUNDATION.md) | In progress | `npm run lint`, `npm run check:evidence`, `npm run test:integration`, `npm run security:audit`, and `npm run test:deployment` define CI gates; clean-checkout execution and CI run remain to be verified. See [M0 review](milestones/M0_REVIEW.md). |
 | USR-001 | [E1.1](milestones/M1_HOUSEHOLD.md) | Planned | Pending |
 | HH-001 | [E1.1](milestones/M1_HOUSEHOLD.md) | Planned | Pending |
 | HH-002 | [E1.2](milestones/M1_HOUSEHOLD.md) | Planned | Pending |

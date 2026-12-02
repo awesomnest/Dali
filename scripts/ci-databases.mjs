@@ -1,0 +1,11 @@
+import pg from 'pg';
+const admin = new pg.Client({connectionString: process.env.CI_ADMIN_DATABASE_URL});
+if (!process.env.CI_ADMIN_DATABASE_URL) throw new Error('CI_ADMIN_DATABASE_URL is required');
+await admin.connect();
+try {
+  await admin.query("CREATE ROLE dali_migrator LOGIN PASSWORD 'synthetic_migrator'");
+  await admin.query("CREATE ROLE dali_runtime LOGIN PASSWORD 'synthetic_runtime'");
+  for (const db of ['dali_bootstrap_test', 'dali_security_test']) {
+    await admin.query(`CREATE DATABASE ${db} OWNER dali_migrator`);
+  }
+} finally { await admin.end(); }

@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+: "${CI_ADMIN_DATABASE_URL:?Set CI_ADMIN_DATABASE_URL to an isolated disposable PostgreSQL instance}"
+: "${CI_REDIS_URL:?Set CI_REDIS_URL to an isolated authenticated Redis instance}"
+: "${CI_DB_HOST:=127.0.0.1}" "${CI_DB_PORT:=5432}"
+node scripts/ci-databases.mjs
+for db in dali_bootstrap_test dali_security_test; do
+  export DATABASE_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/${db}"
+  npm run migrate --workspace @dali/api
+  node deploy/postgres/grant-runtime.mjs
+done
+TEST_MIGRATOR_DATABASE_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_bootstrap_test" \
+TEST_DATABASE_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_bootstrap_test" \
+node --test apps/api/test/integration.test.mjs
+SECURITY_TEST_OWNER_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_security_test" \
+SECURITY_TEST_RUNTIME_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_security_test" \
+SECURITY_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/security.integration.test.mjs
