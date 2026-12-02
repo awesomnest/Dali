@@ -6,7 +6,9 @@
 
 ## E2.1 — Catalogue and conversion
 
-Dependencies: Previous milestone gate. Implement in a focused topic branch/PR (split only with traceability retained). All requirements below are Core and planned.
+Dependencies: [Approved M1](M1_REVIEW.md). This focused epic implements the Core catalogue requirements below.
+
+Ingredient UUIDs remain resolvable after a merge. Generic ingredients and commercial products are separate, and package variants reference products and optionally a confirmed ingredient. Unmatched purchase and import candidates can be reviewed locally. Quantities use decimal strings. Exact conversions cover mass and volume; piece weights, density, and yield require explicit uncertainty. Recipe and inventory consumers are scheduled in later epics.
 
 ### CAT-001 — Bilingual generic catalogue
 
