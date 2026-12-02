@@ -1,6 +1,6 @@
 # M1 maintainer review
 
-**Status:** Awaiting maintainer review. E1.1 merged in [PR #6](https://github.com/awesomnest/Dali/pull/6). E1.2 starts from `05547ed6b5ca0ea78b0b55ea4b6b30aa076a952b`.
+**Status:** Awaiting maintainer review. E1.1 merged in PR #6 after its CI passed. E1.2 starts from `05547ed6b5ca0ea78b0b55ea4b6b30aa076a952b`. [E1.1 pull request](https://github.com/awesomnest/Dali/pull/6) · [E1.1 CI](https://github.com/awesomnest/Dali/actions/runs/46914877915)
 
 | Requirement | Acceptance evidence | Remaining coverage |
 |---|---|---|
@@ -11,4 +11,4 @@
 | HH-004 | Purchasing settings cover custom stores, alternate shopping days, budget, bulk exceptions, replenishment and product preferences. Domain checks use current synthetic inputs without price history. | Connect these inputs to generated shopping lists in SHP-001. |
 | HH-005 | Qualitative storage fields are editable. A domain check requires adult approval for a bulk or freezing candidate that uses a full target freezer. | Verify that planning and shopping call this guard when they produce recommendations in M4. |
 
-See [requirement traceability](../TRACEABILITY.md) for test links. Review the migration on a local backup, the EN/SK onboarding flows, and the role and conflict behavior before approving the milestone.
+See [requirement traceability](../TRACEABILITY.md) for the automated evidence supporting the maintainer's decision.
