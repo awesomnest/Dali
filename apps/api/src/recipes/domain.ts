@@ -124,7 +124,18 @@ export function exportRecipe(data: RecipeData, format: 'json' | 'markdown'): str
     equipment: [...data.equipment], yield: data.yield, storage: data.storage,
   };
   if (format === 'json') return JSON.stringify(safe, null, 2);
-  // JSON code fence preserves source text without interpreting imported Markdown or HTML.
-  const encoded = JSON.stringify(safe, null, 2).replace(/`/g, '\\u0060');
-  return `# Recipe\n\n\`\`\`json\n${encoded}\n\`\`\`\n`;
+  // Escape imported text so it remains text when the exported document is rendered.
+  const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/[\\`*_{}\[\]#|!]/g, '\\$&');
+  const lines = [
+    `# ${escape(safe.title)}`, '', `Source: ${escape(safe.source)}`, `Portions: ${escape(safe.basePortions)}`, '',
+    '## Ingredients', ...safe.ingredients.map(line => `- ${escape(line.quantity)} ${escape(line.unit)} — ${escape(line.ingredientId)}`), '',
+    '## Detailed instructions', escape(safe.instructions.detailed), '', '## Concise instructions', escape(safe.instructions.concise), '',
+    '## Timing (minutes)', ...Object.entries(safe.timing).filter(([, value]) => value !== null).map(([key, value]) => `- ${key}: ${value}`), '',
+    '## Equipment', ...safe.equipment.map(item => `- ${escape(item)}`), '', `Yield: ${escape(safe.yield)}`, `Storage: ${escape(safe.storage)}`, '',
+  ];
+  for (const [locale, translation] of Object.entries(safe.translations)) {
+    lines.push(`## ${escape(locale)} — ${escape(translation.title)}`, '', escape(translation.instructions.detailed), '', escape(translation.instructions.concise), '');
+  }
+  return lines.join('\n');
 }
