@@ -1,0 +1,74 @@
+# Requirements traceability
+
+Initial state: all implementation and tests pending. Update the row with PR, test identifiers and evidence before marking verified; no invented results. Docs-only baseline is not implementation.
+
+| Requirement | Epic | Status | Test evidence / PR |
+|---|---|---|---|
+| OPS-001 | [E0.1](milestones/M0_FOUNDATION.md) | Planned | Pending |
+| OPS-002 | [E0.1](milestones/M0_FOUNDATION.md) | Planned | Pending |
+| SEC-001 | [E0.2](milestones/M0_FOUNDATION.md) | Planned | Pending |
+| SEC-002 | [E0.2](milestones/M0_FOUNDATION.md) | Planned | Pending |
+| I18N-001 | [E0.2](milestones/M0_FOUNDATION.md) | Planned | Pending |
+| UI-001 | [E0.2](milestones/M0_FOUNDATION.md) | Planned | Pending |
+| OPS-003 | [E0.3](milestones/M0_FOUNDATION.md) | Planned | Pending |
+| USR-001 | [E1.1](milestones/M1_HOUSEHOLD.md) | Planned | Pending |
+| HH-001 | [E1.1](milestones/M1_HOUSEHOLD.md) | Planned | Pending |
+| HH-002 | [E1.2](milestones/M1_HOUSEHOLD.md) | Planned | Pending |
+| HH-003 | [E1.2](milestones/M1_HOUSEHOLD.md) | Planned | Pending |
+| HH-004 | [E1.2](milestones/M1_HOUSEHOLD.md) | Planned | Pending |
+| HH-005 | [E1.2](milestones/M1_HOUSEHOLD.md) | Planned | Pending |
+| CAT-001 | [E2.1](milestones/M2_FOOD_MANAGEMENT.md) | Planned | Pending |
+| CAT-002 | [E2.1](milestones/M2_FOOD_MANAGEMENT.md) | Planned | Pending |
+| CAT-003 | [E2.1](milestones/M2_FOOD_MANAGEMENT.md) | Planned | Pending |
+| INV-001 | [E2.2](milestones/M2_FOOD_MANAGEMENT.md) | Planned | Pending |
+| INV-002 | [E2.2](milestones/M2_FOOD_MANAGEMENT.md) | Planned | Pending |
+| INV-003 | [E2.2](milestones/M2_FOOD_MANAGEMENT.md) | Planned | Pending |
+| RCP-001 | [E2.3](milestones/M2_FOOD_MANAGEMENT.md) | Planned | Pending |
+| RCP-002 | [E2.3](milestones/M2_FOOD_MANAGEMENT.md) | Planned | Pending |
+| RCP-003 | [E2.3](milestones/M2_FOOD_MANAGEMENT.md) | Planned | Pending |
+| RCP-004 | [E2.3](milestones/M2_FOOD_MANAGEMENT.md) | Planned | Pending |
+| MON-001 | [E3.1](milestones/M3_MONET.md) | Planned | Pending |
+| MON-002 | [E3.1](milestones/M3_MONET.md) | Planned | Pending |
+| MON-003 | [E3.1](milestones/M3_MONET.md) | Planned | Pending |
+| MON-004 | [E3.2](milestones/M3_MONET.md) | Planned | Pending |
+| MON-005 | [E3.2](milestones/M3_MONET.md) | Planned | Pending |
+| PLN-001 | [E4.1](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
+| PLN-002 | [E4.1](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
+| PLN-003 | [E4.1](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
+| PLN-004 | [E4.2](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
+| INV-004 | [E4.2](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
+| INV-005 | [E4.2](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
+| SHP-001 | [E4.3](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
+| SHP-002 | [E4.3](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
+| INV-006 | [E4.3](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
+| RCP-005 | [E4.3](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
+| FDB-001 | [E4.4](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
+| FDB-002 | [E4.4](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
+| CAL-001 | [E5.1](milestones/M5_INTEGRATIONS.md) | Planned | Pending |
+| CAL-002 | [E5.1](milestones/M5_INTEGRATIONS.md) | Planned | Pending |
+| CAL-003 | [E5.1](milestones/M5_INTEGRATIONS.md) | Planned | Pending |
+| PLN-005 | [E5.2](milestones/M5_INTEGRATIONS.md) | Planned | Pending |
+| SHP-003 | [E5.3](milestones/M5_INTEGRATIONS.md) | Planned | Pending |
+| SHP-004 | [E5.3](milestones/M5_INTEGRATIONS.md) | Planned | Pending |
+| SHP-005 | [E5.3](milestones/M5_INTEGRATIONS.md) | Planned | Pending |
+| EVT-001 | [E6.1](milestones/M6_SEASONAL.md) | Planned | Pending |
+| EVT-002 | [E6.1](milestones/M6_SEASONAL.md) | Planned | Pending |
+| GRW-001 | [E6.2](milestones/M6_SEASONAL.md) | Planned | Pending |
+| GRW-002 | [E6.2](milestones/M6_SEASONAL.md) | Planned | Pending |
+| GRW-003 | [E6.2](milestones/M6_SEASONAL.md) | Planned | Pending |
+| AI-001 | [E7.1](milestones/M7_INTELLIGENCE.md) | Planned | Pending |
+| AI-002 | [E7.1](milestones/M7_INTELLIGENCE.md) | Planned | Pending |
+| SEC-003 | [E7.1](milestones/M7_INTELLIGENCE.md) | Planned | Pending |
+| INV-007 | [E7.2](milestones/M7_INTELLIGENCE.md) | Planned | Pending |
+| INV-008 | [E7.2](milestones/M7_INTELLIGENCE.md) | Planned | Pending |
+| AI-003 | [E7.3](milestones/M7_INTELLIGENCE.md) | Planned | Pending |
+| AI-004 | [E7.3](milestones/M7_INTELLIGENCE.md) | Planned | Pending |
+| AI-005 | [E7.3](milestones/M7_INTELLIGENCE.md) | Planned | Pending |
+| AI-006 | [E7.3](milestones/M7_INTELLIGENCE.md) | Planned | Pending |
+| UI-002 | [E8.1](milestones/M8_RELEASE.md) | Planned | Pending |
+| NTF-001 | [E8.1](milestones/M8_RELEASE.md) | Planned | Pending |
+| PWA-001 | [E8.2](milestones/M8_RELEASE.md) | Planned | Pending |
+| PWA-002 | [E8.2](milestones/M8_RELEASE.md) | Planned | Pending |
+| BAK-001 | [E8.3](milestones/M8_RELEASE.md) | Planned | Pending |
+| BAK-002 | [E8.3](milestones/M8_RELEASE.md) | Planned | Pending |
+| OPS-004 | [E8.3](milestones/M8_RELEASE.md) | Planned | Pending |
