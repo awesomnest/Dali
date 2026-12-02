@@ -37,6 +37,9 @@ curl -fsS "${E2E_BASE_URL}api/ready" >/dev/null
 curl -fsS "${E2E_BASE_URL}api/docs-json" | jq -e '.paths["/api/auth/login"]' >/dev/null
 DALI_E2E_CLAIM_CODE=$(sed -n 's/^DALI_CLAIM_CODE=//p' "$work/config/api.env") \
   npm run test:e2e -- --output "$work/playwright-claim"
+# Both test passes use the same synthetic account. Clear only test login counters
+# so the persisted rate limiter does not reject the second pass.
+docker compose exec -T redis sh -c 'export REDISCLI_AUTH="$REDIS_PASSWORD"; redis-cli --scan --pattern "dali:login:*" | xargs -r redis-cli DEL >/dev/null'
 # A TrueNAS app update recreates containers while retaining the NAS datasets.
 docker compose down
 docker compose up --wait

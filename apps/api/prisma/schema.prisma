@@ -3,6 +3,9 @@ datasource db {
 }
 
 model User {
+  recipeVersions RecipeVersion[]
+  recipeViewPreference RecipeViewPreference?
+  recipeImports RecipeImportReview[]
   id           String   @id @db.Uuid
   email        String   @unique
   passwordHash String   @map("password_hash")
@@ -160,6 +163,7 @@ model HouseholdOnboarding {
 }
 
 model CatalogueIngredient {
+  recipeIngredients RecipeVersionIngredient[]
   id String @id @db.Uuid
   data Json @db.JsonB
   mergedInto String? @map("merged_into") @db.Uuid
@@ -254,6 +258,9 @@ model InventoryReservationRelease {
   @@map("inventory_reservation_releases")
 }
 model PreparedBatch {
+  recipeId String? @map("recipe_id") @db.Uuid
+  recipeVersionNumber Int? @map("recipe_version")
+  recipeVersion RecipeVersion? @relation(fields: [recipeId, recipeVersionNumber], references: [recipeId, version], onDelete: NoAction, onUpdate: NoAction)
   id String @id @db.Uuid
   actor User @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   events PreparedBatchEvent[]
@@ -285,4 +292,55 @@ model PreparedBatchEvent {
   occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   @@map("prepared_batch_events")
+}
+
+model Recipe {
+  id String @id @db.Uuid
+  state String
+  currentVersion Int @map("current_version")
+  favourite Boolean @default(false)
+  needsImprovement Boolean @default(false) @map("needs_improvement")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  versions RecipeVersion[]
+  imports RecipeImportReview[]
+  @@map("recipes")
+}
+model RecipeVersion {
+  recipeId String @map("recipe_id") @db.Uuid
+  version Int
+  data Json @db.JsonB
+  actorId String @map("actor_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  actor User @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ingredients RecipeVersionIngredient[]
+  batches PreparedBatch[]
+  @@id([recipeId, version])
+  @@map("recipe_versions")
+}
+model RecipeVersionIngredient {
+  recipeId String @map("recipe_id") @db.Uuid
+  version Int
+  ingredientId String @map("ingredient_id") @db.Uuid
+  recipeVersion RecipeVersion @relation(fields: [recipeId, version], references: [recipeId, version], onDelete: NoAction, onUpdate: NoAction)
+  ingredient CatalogueIngredient @relation(fields: [ingredientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@id([recipeId,version,ingredientId])
+  @@map("recipe_version_ingredients")
+}
+model RecipeViewPreference {
+  userId String @id @map("user_id") @db.Uuid
+  view String
+  user User @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@map("recipe_view_preferences")
+}
+model RecipeImportReview {
+  id String @id @db.Uuid
+  data Json @db.JsonB
+  status String
+  recipeId String? @map("recipe_id") @db.Uuid
+  actorId String @map("actor_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  recipe Recipe? @relation(fields: [recipeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  actor User @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@map("recipe_import_reviews")
 }

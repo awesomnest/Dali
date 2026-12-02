@@ -163,9 +163,9 @@ export function release(req:Request,rawId:string,input:unknown) { const id=uuid(
   return {id};
 }); }
 
-interface BatchRow { id:string;name:string;actualYield:string;unit:string;preparedAt:Date;source:string;consumeBy:Date|null;confidence:'exact'|'estimated'|'unknown';uncertainty:string; }
+interface BatchRow { id:string;name:string;actualYield:string;unit:string;preparedAt:Date;source:string;consumeBy:Date|null;confidence:'exact'|'estimated'|'unknown';uncertainty:string;recipeId:string|null;recipeVersion:number|null; }
 async function readBatch(db:Db,id:string) {
-  const found=await db.query<BatchRow>(`SELECT id,name,actual_yield::text AS "actualYield",unit,prepared_at AS "preparedAt",source,consume_by AS "consumeBy",confidence,uncertainty FROM prepared_batches WHERE id=$1`,[id]);
+  const found=await db.query<BatchRow>(`SELECT id,name,actual_yield::text AS "actualYield",unit,prepared_at AS "preparedAt",source,consume_by AS "consumeBy",confidence,uncertainty,recipe_id AS "recipeId",recipe_version AS "recipeVersion" FROM prepared_batches WHERE id=$1`,[id]);
   if(!found.rowCount) throw new NotFoundException('Batch not found');
   const b=found.rows[0];
   const {rows:locations}=await db.query(`SELECT location,storage_method AS "storageMethod",SUM(delta)::text AS quantity,SUM(reserved_delta)::text AS reserved,(SUM(delta)-SUM(reserved_delta))::text AS available FROM prepared_batch_events WHERE batch_id=$1 GROUP BY location,storage_method ORDER BY location`,[id]);
@@ -183,13 +183,16 @@ async function checkBatchStock(db:Db,id:string,name:string,delta:string,reserved
   if(!result.valid) throw new ConflictException('Insufficient batch quantity');
 }
 export function createBatch(req:Request,input:unknown) { return command(req,'batch.create',input,async(db,actor,raw)=>{
-  const b=object(raw,['idempotencyKey','name','actualYield','unit','preparedAt','source','location','storageMethod','consumeBy','confidence','uncertainty']);
+  const b=object(raw,['idempotencyKey','name','actualYield','unit','preparedAt','source','location','storageMethod','consumeBy','confidence','uncertainty','recipeId','recipeVersion']);
   const name=text(b.name,120), amount=decimal(b.actualYield), unit=choice(b.unit,units), preparedAt=date(b.preparedAt), source=text(b.source), loc=await location(db,b.location);
   if(choice(b.storageMethod,['freezer','fridge','pantry','other']) !== loc.type) throw new BadRequestException('Storage method must match location');
   const consumeBy=b.consumeBy === null ? null : date(b.consumeBy), uncertainty=typeof b.uncertainty === 'string' ? b.uncertainty.trim() : b.uncertainty;
   validateBatchDates(preparedAt,consumeBy); validateConfidence(b.confidence,uncertainty);
   const id=randomUUID();
-  await db.query(`INSERT INTO prepared_batches(id,name,actual_yield,unit,prepared_at,source,consume_by,confidence,uncertainty,actor_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,[id,name,amount,unit,preparedAt,source,consumeBy,b.confidence,uncertainty,actor.id]);
+  const recipeId=b.recipeId == null ? null : uuid(b.recipeId);
+  const recipeVersion=b.recipeVersion == null ? null : b.recipeVersion;
+  if ((recipeId === null) !== (recipeVersion === null) || (recipeVersion !== null && (typeof recipeVersion !== 'number' || !Number.isInteger(recipeVersion) || recipeVersion < 1))) throw new BadRequestException('Invalid recipe version');
+  await db.query(`INSERT INTO prepared_batches(id,name,actual_yield,unit,prepared_at,source,consume_by,confidence,uncertainty,actor_id,recipe_id,recipe_version) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,[id,name,amount,unit,preparedAt,source,consumeBy,b.confidence,uncertainty,actor.id,recipeId,recipeVersion]);
   await batchEvent(db,actor,String(b.idempotencyKey),id,'create',loc,amount,'0','Initial yield',preparedAt);
   return readBatch(db,id);
 }); }

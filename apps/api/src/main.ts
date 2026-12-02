@@ -1,4 +1,6 @@
 import 'reflect-metadata';
+import { createRequire } from 'node:module';
+const express = createRequire(import.meta.url)('express') as { json(options: {limit: string}): (...args: never[]) => void };
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ArgumentsHost, Catch, Controller, ExceptionFilter, Get, HttpException, Injectable, Module, OnApplicationShutdown, ServiceUnavailableException } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -11,6 +13,7 @@ import { loadConfig } from './config.js';
 import { AuthController, PrivacyController, pool } from './auth.js';
 import { HouseholdController } from './household/controller.js';
 import { SettingsController } from './settings/controller.js';
+import { RecipesController } from './recipes/controller.js';
 import { InventoryController } from './inventory/controller.js';
 import { CatalogueController } from './catalogue/controller.js';
 
@@ -70,12 +73,14 @@ class QueueLifecycle implements OnApplicationShutdown {
   async onApplicationShutdown(): Promise<void> { await Promise.all([queue.close(), pool.end()]); }
 }
 
-@Module({ controllers: [HealthController, AuthController, PrivacyController, HouseholdController, SettingsController, CatalogueController, InventoryController], providers: [QueueLifecycle] })
+@Module({ controllers: [HealthController, AuthController, PrivacyController, HouseholdController, SettingsController, CatalogueController, InventoryController, RecipesController], providers: [QueueLifecycle] })
 class AppModule {}
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   if (config.trustProxy) app.getHttpAdapter().getInstance().set('trust proxy', 1);
+  app.use(['/recipes/imports', '/api/recipes/imports'], express.json({ limit: '1500kb' }));
+  app.use(express.json({ limit: '100kb' }));
   app.enableShutdownHooks();
   app.useGlobalFilters(new RedactedExceptionFilter());
   app.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
