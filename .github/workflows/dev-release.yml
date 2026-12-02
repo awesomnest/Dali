@@ -38,10 +38,9 @@ jobs:
               --metadata-file "$dist/$component-build.json" "$@" "$context"
           }
           build db deploy/postgres deploy/postgres/Dockerfile
-          build api . apps/api/Dockerfile
-          build proxy . deploy/proxy/Dockerfile --target https
+          build api . apps/api/Dockerfile --target truenas
 
-          for component in db api proxy; do
+          for component in db api; do
             digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$dist/$component-build.json")
             printf '%s\n' "$repo-$component@$digest" > "$dist/$component.image"
           done
@@ -49,13 +48,16 @@ jobs:
           redis_digest=$(docker buildx imagetools inspect "$redis" --format '{{json .Manifest}}' | jq -er '.digest')
           [[ $redis_digest =~ ^sha256:[0-9a-f]{64}$ ]]
           jq -n --arg redis "docker.io/library/redis@$redis_digest" --arg tag "$tag" --arg commit "$GITHUB_SHA" --argjson run "$GITHUB_RUN_NUMBER" \
-            --arg db "$(cat "$dist/db.image")" --arg api "$(cat "$dist/api.image")" --arg proxy "$(cat "$dist/proxy.image")" \
-            '{tag: $tag, commit: $commit, run: $run, images: {db: $db, api: $api, proxy: $proxy, redis: $redis}}' > "$dist/dali-dev.json"
-          python3 deploy/truenas/dali-dev.py release-yaml "$dist/dali-dev.json" > "$dist/dali-truenas.yaml"
+            --arg db "$(cat "$dist/db.image")" --arg api "$(cat "$dist/api.image")" \
+            '{tag: $tag, commit: $commit, run: $run, layout: "truenas-custom-app", images: {db: $db, api: $api, redis: $redis}}' > "$dist/dali-dev.json"
+          sed -e "s|DALI_RELEASE_DB_IMAGE|$(cat "$dist/db.image")|g" \
+            -e "s|DALI_RELEASE_API_IMAGE|$(cat "$dist/api.image")|g" \
+            -e "s|DALI_RELEASE_REDIS_IMAGE|docker.io/library/redis@$redis_digest|g" \
+            deploy/truenas/compose.yaml > "$dist/dali-truenas.yaml"
 
           if ! gh release view "$tag" --json isDraft >/dev/null 2>&1; then
             gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --latest=false \
               --title "DALI dev · $GITHUB_SHA" --notes "Automated test release from main. [TrueNAS setup]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/deploy/truenas/README.md)."
           fi
-          gh release upload "$tag" "$dist/dali-dev.json" "$dist/dali-truenas.yaml" --clobber
+          gh release upload "$tag" "$dist/dali-dev.json" "$dist/dali-truenas.yaml" deploy/truenas/dali-dev.sh --clobber
           gh release edit "$tag" --draft=false --prerelease --latest=false

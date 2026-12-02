@@ -7,13 +7,14 @@ All notable changes are documented here following Keep a Changelog. No applicati
 - Add E0.1 Vue shell, database roles and initial migration, admin bootstrap, authenticated queue, and Compose deployment scaffolding. Deployment gate remains open pending full verification.
 
 ### Added
-- Publish digest-pinned dev releases after CI passes on main, with an HTTPS TrueNAS custom app and scheduled updater.
+- Publish digest-pinned dev releases after CI passes on main, with a TrueNAS custom app and scheduled updater.
 - Renew short-lived access sessions with rotating, bounded refresh cookies and cross-tab coordination.
 - Add M0 CI commands, evidence policy, integration and deployment checks, and a maintainer review checklist.
 - Add local rotating sessions, CSRF defenses, role checks and audited privacy settings, plus a bilingual sign-in shell with theme selection. E0.2 verification remains in progress.
 - Initial NestJS API workspace with liveness and dependency readiness endpoints, validated connection settings, OpenAPI documentation, configuration tests, and a non-root container image.
 - Product vision, requirements, architecture, milestone epics, traceability, test strategy and synthetic example.
 ### Changed
+- Serve the TrueNAS web UI and API directly over LAN HTTP from one image, and publish paste-ready Custom App YAML with persistent datasets and a separate NAS port.
 - Upgrade the workspace, images and CI actions. Use Prisma 7 with one initial PostgreSQL baseline and a patched Effect dependency.
 - Limit sessions to 15 minutes, scope login throttling by client, and harden proxy browser headers.
 - Align project licensing with the agreed AGPL-3.0-only foundation.

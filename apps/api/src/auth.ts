@@ -10,8 +10,6 @@ import { PrivacyService } from './privacy/service.js';
 const config = loadConfig(process.env);
 export const pool = new pg.Pool({ connectionString: config.databaseUrl });
 const privacy = new PrivacyService(pool, process.env.PRIVACY_ENCRYPTION_KEY ?? '');
-const secure = process.env.COOKIE_SECURE !== 'false';
-if (!secure && process.env.NODE_ENV === 'production') throw new Error('COOKIE_SECURE=false is forbidden in production');
 const dummyHash = hash('not-a-real-user-password', { type: argon2id });
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 const random = () => randomBytes(32).toString('hex');
@@ -30,7 +28,7 @@ function cookies(req: Request): Record<string,string> {
   return result;
 }
 function cookie(res: Response, name: string, value: string, maxAge: number): void {
-  res.append('Set-Cookie', `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}`);
+  res.append('Set-Cookie', `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${config.secureCookies ? '; Secure' : ''}`);
 }
 function csrf(req: Request): void {
   const expected = cookies(req).dali_csrf;

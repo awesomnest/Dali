@@ -1,6 +1,8 @@
 import 'reflect-metadata';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ArgumentsHost, Catch, Controller, ExceptionFilter, Get, HttpException, Injectable, Module, OnApplicationShutdown, ServiceUnavailableException } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import pg from 'pg';
 import { createClient } from 'redis';
@@ -68,13 +70,29 @@ class QueueLifecycle implements OnApplicationShutdown {
 class AppModule {}
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   if (config.trustProxy) app.getHttpAdapter().getInstance().set('trust proxy', 1);
   app.enableShutdownHooks();
   app.useGlobalFilters(new RedactedExceptionFilter());
-  app.use((_req: unknown, res: {setHeader(name: string, value: string): void}, next: () => void) => { res.setHeader('Cache-Control', 'no-store'); next(); });
+  app.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (config.serveWeb) {
+      res.setHeader('X-Frame-Options', 'DENY');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      if (!req.url?.startsWith('/api/')) {
+        res.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'");
+      }
+    }
+    next();
+  });
+  if (config.serveWeb) {
+    app.getHttpAdapter().getInstance().disable('x-powered-by');
+    app.setGlobalPrefix('api');
+    app.useStaticAssets('/app/apps/web/dist');
+  }
   const document = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('DALI API').setVersion('0.0.0').addCookieAuth('dali_session').build());
-  SwaggerModule.setup('docs', app, document);
+  SwaggerModule.setup('docs', app, document, { useGlobalPrefix: config.serveWeb });
   await app.listen(config.port, config.host);
 }
 
