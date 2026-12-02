@@ -25,7 +25,8 @@ const batchTo = ref(''); const batchQuantity = ref(''); const batchReason = ref(
 const eventKinds = ['opening','purchase','harvest','gift','waste','correction','consumption','preservation'] as const;
 const actions = ['transfer','consume','discard','reserve','release'] as const;
 const units = ['g','kg','ml','l','piece'];
-const kinds = computed<Record<string, string>>(() => ({ transfer: t.value.transferAction, consume: t.value.consume, discard: t.value.discard, reserve: t.value.reserveAction, release: t.value.releaseAction }));
+const kinds = computed<Record<string, string>>(() => ({ ...Object.fromEntries(eventKinds.map(kind => [kind, t.value[kind]])), transfer: t.value.transferAction, consume: t.value.consume, discard: t.value.discard, reserve: t.value.reserveAction, release: t.value.releaseAction, create: t.value.createBatch }));
+function kindLabel(value: string) { return kinds.value[value] ?? value; }
 const chosenIngredient = computed(() => ingredients.value.find(item => item.id === ingredientId.value));
 const matchingVariants = computed(() => variants.value.filter(item => item.ingredientId === ingredientId.value && item.mappingStatus === 'confirmed'));
 const currentBatch = computed(() => batches.value.find(item => item.id === selectedBatch.value));
@@ -121,7 +122,7 @@ void load();
         <label>{{ t.confidence }}<select v-model="confidence"><option v-for="entry in ['exact','estimated','unknown'] as const" :key="entry" :value="entry">{{ t[entry] }}</option></select></label>
         <label>{{ t.uncertainty }}<input v-model.trim="stockUncertainty" :required="confidence === 'estimated'" maxlength="500"></label>
         <label>{{ t.reason }}<input v-model.trim="reason" required maxlength="500"></label>
-        <label>{{ t.source }}<input v-model.trim="source" maxlength="500"></label>
+        <label>{{ t.source }}<input v-model.trim="source" required maxlength="500"></label>
         <label v-if="kind === 'correction'">{{ t.id }}<select v-model="compensatesId"><option value="">{{ t.none }}</option><option v-for="entry in events" :key="entry.id" :value="entry.id">{{ entry.createdAt }} · {{ entry.kind }} · {{ entry.quantity }} {{ entry.unit }}</option></select></label>
       </div>
       <p id="inventory-quantity-help">{{ t.quantityHelp }}</p>
@@ -130,9 +131,9 @@ void load();
       <button type="button" :disabled="busy || !ingredientId || !location || !destination || !quantity || !reason" @click="transfer">{{ t.transfer }}</button>
     </form>
     <h3>{{ t.reservations }}</h3><p v-if="!reservations.length">{{ t.noReservations }}</p>
-    <ul class="household-list"><li v-for="entry in reservations" :key="entry.id"><span>{{ name(entry.ingredientId) }} · {{ entry.location }} · {{ entry.quantity }} {{ entry.unit }} · {{ entry.status }}</span><button type="button" :disabled="busy || !reason" @click="release(entry.id)">{{ t.release }}</button></li></ul>
+    <ul class="household-list"><li v-for="entry in reservations" :key="entry.id"><span>{{ name(entry.ingredientId) }} · {{ entry.location }} · {{ entry.quantity }} {{ entry.unit }} · {{ entry.status === 'active' ? t.reserveAction : entry.status }}</span><button type="button" :disabled="busy || !reason" @click="release(entry.id)">{{ t.release }}</button></li></ul>
     <h3>{{ t.history }}</h3><p v-if="!events.length">{{ t.noEvents }}</p>
-    <ul class="household-list"><li v-for="entry in events" :key="entry.id"><div><strong>{{ entry.kind }} · {{ name(entry.ingredientId) }}</strong><span>{{ entry.quantity }} {{ entry.unit }} · {{ entry.location }} · {{ entry.createdAt }}</span><span>{{ entry.reason }} · {{ entry.source }} · {{ t.confidence }}: {{ t[entry.confidence] }} {{ entry.uncertainty }} <template v-if="entry.compensatesId">· {{ t.id }} {{ entry.compensatesId }}</template></span></div></li></ul>
+    <ul class="household-list"><li v-for="entry in events" :key="entry.id"><div><strong>{{ kindLabel(entry.kind) }} · {{ name(entry.ingredientId) }}</strong><span>{{ entry.quantity }} {{ entry.unit }} · {{ entry.location }} · {{ entry.createdAt }}</span><span>{{ entry.reason }} · {{ entry.source }} · {{ t.confidence }}: {{ t[entry.confidence] }} {{ entry.uncertainty }} <template v-if="entry.compensatesId">· {{ t.id }} {{ entry.compensatesId }}</template></span></div></li></ul>
     <h3>{{ t.batch }}</h3><p>{{ t.guidance }}</p><p>{{ t.useBy }}</p>
     <p v-if="!batches.length">{{ t.noBatches }}</p>
     <ul class="household-list"><li v-for="entry in batches" :key="entry.id"><div><strong>{{ entry.name }}</strong><span>{{ t.preparedAt }}: {{ entry.preparedAt }} · {{ t.actualYield }}: {{ entry.actualYield }} {{ entry.unit }}</span><span>{{ t.safety }}: {{ entry.safety === 'within-window' ? t.withinWindow : t[entry.safety] }} · {{ t.confidence }}: {{ t[entry.confidence] }} {{ entry.uncertainty }}</span><span v-for="item in entry.locations" :key="item.location">{{ item.location }} · {{ method(item.storageMethod) }} · {{ item.quantity }} {{ entry.unit }} · {{ t.reserved }} {{ item.reserved }} · {{ t.available }} {{ item.available }}</span></div><button type="button" @click="showHistory(entry.id)">{{ t.viewHistory }}</button></li></ul>
@@ -146,7 +147,7 @@ void load();
       </div><button type="submit" :disabled="busy || !locations.length">{{ t.createBatch }}</button>
     </form>
     <template v-if="currentBatch"><h4>{{ t.batchHistory }} · {{ currentBatch.name }}</h4>
-      <ul class="household-list"><li v-for="entry in batchHistory" :key="entry.id">{{ entry.occurredAt }} · {{ entry.kind }} · {{ entry.quantity }} {{ currentBatch.unit }} · {{ entry.location }} · {{ method(entry.storageMethod) }} · {{ entry.reason }}</li></ul>
+      <ul class="household-list"><li v-for="entry in batchHistory" :key="entry.id">{{ entry.occurredAt }} · {{ kindLabel(entry.kind) }} · {{ entry.quantity }} {{ currentBatch.unit }} · {{ entry.location }} · {{ method(entry.storageMethod) }} · {{ entry.reason }}</li></ul>
       <form class="household-form" @submit.prevent="operation"><h4>{{ t.operations }}</h4><div class="household-fields">
         <label>{{ t.action }}<select v-model="batchAction"><option v-for="entry in actions" :key="entry" :value="entry">{{ kinds[entry] }}</option></select></label>
         <label>{{ t.from }}<select v-model="batchFrom" required><option value="">{{ t.choose }}</option><option v-for="item in currentBatch.locations" :key="item.location" :value="item.location">{{ item.location }}</option></select></label>
