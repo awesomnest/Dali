@@ -14,6 +14,7 @@ const products = ref<Product[]>([]);
 const variants = ref<Variant[]>([]);
 const candidates = ref<Candidate[]>([]);
 const query = ref('');
+const units = ['g', 'kg', 'ml', 'l', 'piece'] as const;
 const selected = ref<Ingredient>();
 const editing = ref(false);
 const id = ref<string>();
@@ -131,7 +132,7 @@ void load();
         <label>{{ t.aliasesEn }}<textarea v-model="aliasesEn" rows="3" :aria-label="t.aliasesEn" :placeholder="t.oneLine"></textarea></label>
         <label>{{ t.aliasesSk }}<textarea v-model="aliasesSk" rows="3" :aria-label="t.aliasesSk" :placeholder="t.oneLine"></textarea></label>
         <label>{{ t.category }}<input v-model.trim="category" required></label>
-        <label>{{ t.unit }}<input v-model.trim="unit" required></label>
+        <label>{{ t.unit }}<select v-model="unit" required><option v-for="entry in units" :key="entry" :value="entry">{{ entry }}</option></select></label>
         <label>{{ t.shelfLife }}<input v-model.trim="shelfLife"></label>
         <label>{{ t.seasonality }}<input v-model.trim="seasonality"></label>
         <label>{{ t.storage }}<input v-model.trim="storage"></label>
@@ -175,7 +176,7 @@ void load();
       <h3>{{ t.addVariant }}</h3><div class="household-fields">
         <label>{{ t.product }}<select v-model="productId" required><option value="">{{ t.choose }}</option><option v-for="product in products" :key="product.id" :value="product.id">{{ productLabel(product.id) }}</option></select></label>
         <label>{{ t.quantity }}<input v-model.trim="packageQuantity" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" required></label>
-        <label>{{ t.packageUnit }}<input v-model.trim="packageUnit" required></label>
+        <label>{{ t.packageUnit }}<select v-model="packageUnit" required><option v-for="entry in units" :key="entry" :value="entry">{{ entry }}</option></select></label>
         <label>{{ t.mapping }}<select v-model="mapping"><option value="">{{ t.unmapped }}</option><option v-for="item in allIngredients" :key="item.id" :value="item.id">{{ ingredientName(item) }}</option></select></label>
       </div><label v-if="mapping" class="household-check"><input v-model="mappingConfirmed" type="checkbox">{{ t.confirmMapping }}</label>
       <button type="submit" :disabled="busy">{{ t.create }}</button>
