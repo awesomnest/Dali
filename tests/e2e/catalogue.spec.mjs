@@ -37,7 +37,7 @@ test('catalogue keyboard navigation, bilingual search and approximate correction
   await panel.getByLabel('Uncertainty · Piece weight (g)').fill('3 g');
   await page.locator('header').getByLabel('Language').selectOption('sk');
   await expect(page.getByRole('heading', { name: 'Katalóg potravín' })).toBeVisible();
-  await expect(panel.getByLabel('Hmotnosť kusa (g)', { exact: true })).toHaveValue('60');
+  await expect(page.getByRole('region', { name: 'Katalóg potravín' }).getByLabel('Hmotnosť kusa (g)', { exact: true })).toHaveValue('60');
 });
 
 test('child sessions do not expose catalogue controls or load catalogue data', async ({ page }) => {
