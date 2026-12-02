@@ -5,7 +5,7 @@ const recipe = { id: '00000000-0000-4000-8000-000000000001', state: 'draft', ver
   instructions:{detailed:'Cook 10 minutes.',concise:'Cook 10 minutes.'}, translations:{}, timing:{active:10,total:10,rest:null,ferment:null,marinade:null,defrost:null},equipment:[],yield:'',storage:'',reheat:'',
 } };
 async function open(page, role = 'ADMIN', preference = 'detailed') {
-  const requests = [];
+  const requests = []; const entries = [recipe];
   await page.route('**/api/**', async route => {
     const request = route.request(); const path = new URL(request.url()).pathname; const method = request.method();
     requests.push({path,method});
@@ -19,7 +19,17 @@ async function open(page, role = 'ADMIN', preference = 'detailed') {
       return route.fulfill({json:{view:preference}});
     }
     if (path === '/api/recipes/imports') return route.fulfill({ json:[] });
-    if (path === '/api/recipes') return route.fulfill({ json:[recipe] });
+    if (path === '/api/recipes') {
+      if (method === 'POST') {
+        expect(request.headers()['x-csrf-token']).toBe('test-token');
+        const data = request.postDataJSON();
+        expect(data).toMatchObject({ title: 'Synthetic soup', basePortions: '2', timing: { active: null }, ingredients: [{ ingredientId: recipe.data.ingredients[0].ingredientId, quantity: '0.5', unit: 'g' }] });
+        const added = { id: '00000000-0000-4000-8000-000000000003', state: 'draft', version: 1, data };
+        entries.push(added);
+        return route.fulfill({ json: added, status: 201 });
+      }
+      return route.fulfill({ json: entries });
+    }
     if (path === `/api/recipes/${recipe.id}/scale`) return route.fulfill({json:{...recipe.data,basePortions:'4',ingredients:[{...recipe.data.ingredients[0],quantity:'400.000'}]}});
     if (path === `/api/recipes/${recipe.id}/versions/1`) return route.fulfill({json:recipe});
     throw new Error(`Unexpected request ${method} ${path}`);
@@ -52,4 +62,25 @@ test('child sessions do not expose recipe management', async ({page}) => {
   const requests = await open(page,'CHILD');
   await expect(page.getByRole('button',{name:'Open recipes'})).toHaveCount(0);
   expect(requests.some(request=>request.path.startsWith('/api/recipes'))).toBe(false);
+});
+
+
+test('creates a recipe with an ingredient and cleared optional time by keyboard', async ({page}) => {
+  await open(page);
+  await page.getByRole('button',{name:'Open recipes'}).press('Enter');
+  const panel = page.getByRole('region',{name:'Recipes'});
+  await panel.getByRole('button',{name:'New recipe',exact:true}).press('Enter');
+  await expect(panel.getByLabel('Title',{exact:true})).toBeFocused();
+  await panel.getByLabel('Title',{exact:true}).fill('Synthetic soup');
+  await panel.getByLabel('Recipe portions').fill('2');
+  await panel.getByRole('button',{name:'Add ingredient'}).press('Enter');
+  await panel.getByRole('group',{name:'Ingredients'}).locator('select').first().selectOption(recipe.data.ingredients[0].ingredientId);
+  await panel.getByLabel('Quantity',{exact:true}).fill('0,5');
+  await panel.getByLabel('Detailed instructions',{exact:true}).fill('Cook 10 minutes.');
+  await panel.getByLabel('Concise instructions',{exact:true}).fill('Cook 10 minutes.');
+  await panel.getByLabel('Active',{exact:true}).fill('12');
+  await panel.getByLabel('Active',{exact:true}).fill('');
+  await panel.getByRole('button',{name:'Save draft'}).press('Enter');
+  await expect(panel.getByRole('status')).toHaveText('Saved.');
+  await expect(panel.getByRole('button',{name:'View Synthetic soup'})).toBeVisible();
 });
