@@ -4,8 +4,8 @@ Initial state: all implementation and tests pending. Update the row with PR, tes
 
 | Requirement | Epic | Status | Test evidence / PR |
 |---|---|---|---|
-| OPS-001 | [E0.1](milestones/M0_FOUNDATION.md) | Planned | Pending |
-| OPS-002 | [E0.1](milestones/M0_FOUNDATION.md) | Planned | Pending |
+| OPS-001 | [E0.1](milestones/M0_FOUNDATION.md) | In progress | API liveness and unavailable-dependency readiness smoke checks; deployment and migration checks pending |
+| OPS-002 | [E0.1](milestones/M0_FOUNDATION.md) | In progress | `npm test` checks connection settings; non-root API container smoke checked; roles and bootstrap pending |
 | SEC-001 | [E0.2](milestones/M0_FOUNDATION.md) | Planned | Pending |
 | SEC-002 | [E0.2](milestones/M0_FOUNDATION.md) | Planned | Pending |
 | I18N-001 | [E0.2](milestones/M0_FOUNDATION.md) | Planned | Pending |

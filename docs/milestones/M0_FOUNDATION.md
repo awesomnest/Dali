@@ -1,6 +1,6 @@
 # M0 — Foundation
 
-**Status:** Planned. **Priority:** Core (v1). **Goal:** Establish a secure, independently deployable single-household application and quality gates before domain features.
+**Status:** In progress. **Priority:** Core (v1). **Goal:** Establish a secure, independently deployable single-household application and quality gates before domain features.
 
 **Milestone dependency:** None; preserve existing license and review MONET patterns.
 
@@ -78,3 +78,7 @@ Dependencies: E0.2; previous milestone gate where applicable. Implement in a foc
 - [ ] Unit, integration, applicable end-to-end, security and accessibility checks pass.
 - [ ] Migration, configuration, API and user documentation updated as applicable.
 - [ ] No mandatory dependency unresolved; milestone review approved before proceeding.
+
+## Compatibility review
+
+MONET commit `ac3e3d0` uses Node 22, NestJS 12, Prisma 7, PostgreSQL 16, Redis 7 and Vue 3. DALI currently uses NestJS 12 and a Node 22 container. Prisma, Vue, deployment and database role integration remain to be implemented and verified.
