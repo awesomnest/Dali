@@ -1,6 +1,6 @@
 # M1 maintainer review
 
-**Status:** Awaiting maintainer review. E1.1 merged in PR #6 after its CI passed. E1.2 starts from `05547ed6b5ca0ea78b0b55ea4b6b30aa076a952b`. [E1.1 pull request](https://github.com/awesomnest/Dali/pull/6) · [E1.1 CI](https://github.com/awesomnest/Dali/actions/runs/46914877915)
+**Maintainer decision:** M1 approved on 2 December 2026 in the coordinator conversation. The acceptance evidence and remaining coverage are recorded below. E1.1 merged in PR #6 after its CI passed. E1.2 starts from `05547ed6b5ca0ea78b0b55ea4b6b30aa076a952b`. [E1.1 pull request](https://github.com/awesomnest/Dali/pull/6) · [E1.1 CI](https://github.com/awesomnest/Dali/actions/runs/46914877915)
 
 | Requirement | Acceptance evidence | Remaining coverage |
 |---|---|---|
