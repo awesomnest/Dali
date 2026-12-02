@@ -1,5 +1,5 @@
 BEGIN;
-CREATE TABLE recipes (id uuid PRIMARY KEY, state text NOT NULL CHECK(state IN ('draft','accepted','archived','rejected')), current_version integer NOT NULL CHECK(current_version>0), created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE recipes (id uuid PRIMARY KEY, state text NOT NULL CHECK(state IN ('draft','accepted','archived','rejected')), current_version integer NOT NULL CHECK(current_version>0), favourite boolean NOT NULL DEFAULT false, needs_improvement boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE recipe_versions (recipe_id uuid NOT NULL REFERENCES recipes(id), version integer NOT NULL CHECK(version>0), data jsonb NOT NULL CHECK(jsonb_typeof(data)='object'), actor_id uuid NOT NULL REFERENCES users(id), created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(recipe_id,version));
 CREATE TABLE recipe_version_ingredients (recipe_id uuid NOT NULL, version integer NOT NULL, ingredient_id uuid NOT NULL REFERENCES catalogue_ingredients(id), PRIMARY KEY(recipe_id,version,ingredient_id), FOREIGN KEY(recipe_id,version) REFERENCES recipe_versions(recipe_id,version));
 CREATE TABLE recipe_view_preferences (user_id uuid PRIMARY KEY REFERENCES users(id), view text NOT NULL CHECK(view IN ('concise','detailed')));

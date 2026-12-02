@@ -298,6 +298,8 @@ model Recipe {
   id String @id @db.Uuid
   state String
   currentVersion Int @map("current_version")
+  favourite Boolean @default(false)
+  needsImprovement Boolean @default(false) @map("needs_improvement")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   versions RecipeVersion[]
   imports RecipeImportReview[]

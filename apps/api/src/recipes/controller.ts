@@ -3,7 +3,7 @@ import { ApiBody, ApiCookieAuth, ApiHeader, ApiOkResponse, ApiOperation, ApiTags
 import type { Request } from '../auth.js';
 import { householdUser, householdWrite } from '../household/service.js';
 import { uuid } from '../household/input.js';
-import { acceptImport, createImport, createRecipe, editRecipe, exported, exportCollection, exportCatalogue, getRecipe, getView, imports, listRecipes, scaled, setState, setView } from './service.js';
+import { acceptImport, createImport, createRecipe, editRecipe, exported, exportCollection, exportCatalogue, getRecipe, getView, imports, listRecipes, scaled, setState, setView, setFlags } from './service.js';
 
 const string={type:'string' as const};
 const decimal={type:'string' as const,pattern:'^(?:0|[1-9][0-9]{0,14})(?:\\.[0-9]{1,6})?$'};
@@ -16,7 +16,7 @@ const recipe={type:'object' as const,additionalProperties:false,required:['title
  instructions:instruction,translations:{type:'object' as const,additionalProperties:false,properties:{en:translation,sk:translation}},
  timing:{type:'object' as const,additionalProperties:false,properties:Object.fromEntries(['active','total','rest','ferment','marinade','defrost'].map(k=>[k,{type:'integer' as const,nullable:true,minimum:0,maximum:525600}]))},
  equipment:{type:'array' as const,items:string},yield:string,storage:string,reheat:string}};
-const record={type:'object' as const,required:['id','state','version','data'],properties:{id:ident,state:{type:'string' as const,enum:['draft','accepted','archived','rejected']},version:{type:'integer' as const,minimum:1},data:recipe}};
+const record={type:'object' as const,required:['id','state','version','data'],properties:{id:ident,state:{type:'string' as const,enum:['draft','accepted','archived','rejected']},version:{type:'integer' as const,minimum:1},data:recipe,favourite:{type:'boolean' as const},needsImprovement:{type:'boolean' as const},tested:{type:'boolean' as const}}};
 const mutation=()=>ApiHeader({name:'X-CSRF-Token',required:true});
 @ApiTags('recipes') @ApiCookieAuth() @Controller('recipes')
 export class RecipesController {
@@ -42,6 +42,8 @@ export class RecipesController {
   @Get(':id') async get(@Req() req:Request,@Param('id') id:string) { await householdUser(req,'manage'); return getRecipe(uuid(id)); }
   @Patch(':id') @mutation() @ApiBody({schema:{type:'object',required:['version','data'],properties:{version:{type:'integer',minimum:1},data:recipe}}})
   edit(@Req() req:Request,@Param('id') id:string,@Body() input:unknown) { return householdWrite(req,'manage','recipe.update',(db,actor)=>editRecipe(db,actor.id,uuid(id),input)); }
+  @Patch(':id/flags') @mutation() @ApiBody({schema:{type:'object',properties:{favourite:{type:'boolean'},needsImprovement:{type:'boolean'}},minProperties:1,additionalProperties:false}})
+  flags(@Req() req:Request,@Param('id') id:string,@Body() input:unknown) { return householdWrite(req,'manage','recipe.flags.update',db=>setFlags(db,uuid(id),input)); }
   @Post(':id/state') @mutation() @ApiBody({schema:{type:'object',required:['state'],properties:{state:{type:'string',enum:['draft','accepted','archived','rejected']}}}})
   state(@Req() req:Request,@Param('id') id:string,@Body() input:unknown) { return householdWrite(req,'manage','recipe.state.update',db=>setState(db,uuid(id),input)); }
 }

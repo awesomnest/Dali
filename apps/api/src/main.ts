@@ -80,6 +80,7 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   if (config.trustProxy) app.getHttpAdapter().getInstance().set('trust proxy', 1);
   app.use(['/recipes/imports', '/api/recipes/imports'], express.json({ limit: '1500kb' }));
+  app.use(express.json({ limit: '100kb' }));
   app.enableShutdownHooks();
   app.useGlobalFilters(new RedactedExceptionFilter());
   app.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {

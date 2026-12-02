@@ -68,10 +68,10 @@ async function addVersion(db:pg.PoolClient,id:string,version:number,data:Data,ac
   for (const ingredientId of ingredientIds) await db.query('INSERT INTO recipe_version_ingredients(recipe_id,version,ingredient_id) VALUES($1,$2,$3)',[id,version,ingredientId]);
 }
 export async function listRecipes() {
-  return (await pool.query('SELECT r.id,r.state,r.current_version AS version,v.data FROM recipes r JOIN recipe_versions v ON v.recipe_id=r.id AND v.version=r.current_version ORDER BY r.created_at,r.id')).rows;
+  return (await pool.query('SELECT r.id,r.state,r.current_version AS version,v.data,r.favourite,r.needs_improvement AS "needsImprovement",false AS tested FROM recipes r JOIN recipe_versions v ON v.recipe_id=r.id AND v.version=r.current_version ORDER BY r.created_at,r.id')).rows;
 }
 export async function getRecipe(id:string,version?:number, db:pg.Pool | pg.PoolClient=pool) {
-  const result=await db.query('SELECT r.id,r.state,v.version,v.data FROM recipes r JOIN recipe_versions v ON v.recipe_id=r.id AND v.version=COALESCE($2::integer,r.current_version) WHERE r.id=$1',[id,version ?? null]);
+  const result=await db.query('SELECT r.id,r.state,v.version,v.data,r.favourite,r.needs_improvement AS "needsImprovement",false AS tested FROM recipes r JOIN recipe_versions v ON v.recipe_id=r.id AND v.version=COALESCE($2::integer,r.current_version) WHERE r.id=$1',[id,version ?? null]);
   if (!result.rowCount) throw new NotFoundException('Recipe not found'); return result.rows[0];
 }
 export async function createRecipe(db:pg.PoolClient,actor:string,input:unknown) {
@@ -146,4 +146,11 @@ export async function exportCatalogue(format:string) {
   if (format!=='json' && format!=='markdown') throw new BadRequestException('Invalid export format');
   const {rows}=await pool.query('SELECT id,data FROM catalogue_ingredients WHERE merged_into IS NULL ORDER BY id');
   return {content:exportIngredients(rows.map(row=>({id:row.id,...row.data})),format)};
+}
+
+export async function setFlags(db:pg.PoolClient,id:string,input:unknown) {
+  const data=object(input,['favourite','needsImprovement']);
+  if (!Object.keys(data).length || Object.values(data).some(value=>typeof value!=='boolean')) throw new BadRequestException('Invalid flags');
+  const result=await db.query('UPDATE recipes SET favourite=COALESCE($2,favourite),needs_improvement=COALESCE($3,needs_improvement) WHERE id=$1 RETURNING id',[id,data.favourite,data.needsImprovement]);
+  if (!result.rowCount) throw new NotFoundException('Recipe not found'); return getRecipe(id,undefined,db);
 }
