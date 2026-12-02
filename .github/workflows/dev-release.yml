@@ -1,0 +1,61 @@
+name: Publish dev release
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Build, push and publish prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="dev-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:12}"
+          if [[ $(gh release view "$tag" --json isDraft --jq '.isDraft' 2>/dev/null || true) == false ]]; then
+            echo "$tag is already published"
+            exit 0
+          fi
+
+          printf '%s\n' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          dist=$(mktemp -d)
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+
+          build() {
+            local component=$1 context=$2 dockerfile=$3
+            shift 3
+            local image="$repo-$component"
+            docker buildx build --platform linux/amd64 --push \
+              --file "$dockerfile" --tag "$image:$GITHUB_SHA" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --metadata-file "$dist/$component-build.json" "$@" "$context"
+          }
+          build db deploy/postgres deploy/postgres/Dockerfile
+          build api . apps/api/Dockerfile
+          build proxy . deploy/proxy/Dockerfile --target https
+
+          for component in db api proxy; do
+            digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$dist/$component-build.json")
+            printf '%s\n' "$repo-$component@$digest" > "$dist/$component.image"
+          done
+          redis=$(docker compose config --no-interpolate --format json | jq -er '.services.redis.image')
+          redis_digest=$(docker buildx imagetools inspect "$redis" --format '{{json .Manifest}}' | jq -er '.digest')
+          [[ $redis_digest =~ ^sha256:[0-9a-f]{64}$ ]]
+          jq -n --arg redis "docker.io/library/redis@$redis_digest" --arg tag "$tag" --arg commit "$GITHUB_SHA" --argjson run "$GITHUB_RUN_NUMBER" \
+            --arg db "$(cat "$dist/db.image")" --arg api "$(cat "$dist/api.image")" --arg proxy "$(cat "$dist/proxy.image")" \
+            '{tag: $tag, commit: $commit, run: $run, images: {db: $db, api: $api, proxy: $proxy, redis: $redis}}' > "$dist/dali-dev.json"
+          python3 deploy/truenas/dali-dev.py release-yaml "$dist/dali-dev.json" > "$dist/dali-truenas.yaml"
+
+          if ! gh release view "$tag" --json isDraft >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --latest=false \
+              --title "DALI dev · $GITHUB_SHA" --notes "Automated test release from main. [TrueNAS setup]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/deploy/truenas/README.md)."
+          fi
+          gh release upload "$tag" "$dist/dali-dev.json" "$dist/dali-truenas.yaml" --clobber
+          gh release edit "$tag" --draft=false --prerelease --latest=false

@@ -8,6 +8,7 @@ DALI (Dalí × deli) is an Awesomnest companion to [MONET](https://github.com/aw
 
 The workspace contains a NestJS API and Vue shell. With Node 26.14 or later in the 26.x line and npm, run `npm ci`, `npm run build`, and `npm test`. The API exposes `/health`, `/ready`, and `/docs`; the web development server is started with `npm run dev:web`. Database migration and deployment require PostgreSQL and authenticated Redis. See [deployment and recovery](deploy/README.md) for configuration, bootstrap, HTTPS, upgrades and recovery. The E0.1 and E0.2 verification gaps are recorded in [traceability](docs/TRACEABILITY.md).
 
+- [TrueNAS dev releases and deployment](deploy/truenas/README.md)
 - [Product vision](docs/PRODUCT_VISION.md)
 - [Requirements index](docs/REQUIREMENTS.md) and [roadmap](docs/ROADMAP.md)
 - [System design](docs/architecture/SYSTEM_DESIGN.md), [data model](docs/architecture/DATA_MODEL.md), [privacy](docs/architecture/PRIVACY.md), [AI](docs/architecture/AI_ARCHITECTURE.md), [MONET integration](docs/architecture/MONET_INTEGRATION.md)

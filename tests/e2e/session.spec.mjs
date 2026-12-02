@@ -11,7 +11,10 @@ test('login, persist locale and logout through proxy', async ({ page, context })
     const cookie = cookies.find(item => item.name === name);
     expect(cookie).toMatchObject({secure: true, httpOnly: true, sameSite: 'Strict'});
   }
+  const saveLocale = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/auth/me' && response.request().method() === 'PATCH');
   await page.locator('select').first().selectOption('sk');
+  expect((await saveLocale).ok()).toBe(true);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'sk');
   await page.getByRole('button').last().click();
