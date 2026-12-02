@@ -105,10 +105,12 @@ test('M1 catalogue upgrade, mappings and merges', { skip: !ownerUrl || !runtimeU
     const adult = await seedSession(owner, 'ADULT'); const child = await seedSession(owner, 'CHILD');
     const member = randomUUID();
     await owner.query(`INSERT INTO household_members (id,name,age_group,portion_equivalent,meal_participation,dietary_constraints,dietary_preferences) VALUES ($1,'Existing','adult',1,'{}','{}','{}')`,[member]);
-    await owner.query(`UPDATE household_settings SET "values"='{"routines":"Preserved"}'`);
+    await owner.query(`UPDATE household_settings SET "values"='{"routines":"Preserved","purchasing":{"preferredProducts":[{"product":"Pasta","brand":"Synthetic"}]}}'`);
     assert.match(migrate(), /20261202060000_catalogue/);
     assert.equal((await owner.query('SELECT name FROM household_members WHERE id=$1',[member])).rows[0].name,'Existing');
-    assert.equal((await owner.query('SELECT "values" FROM household_settings')).rows[0].values.routines,'Preserved');
+    const preserved=(await owner.query('SELECT "values" FROM household_settings')).rows[0].values;
+    assert.equal(preserved.routines,'Preserved');
+    assert.equal(preserved.purchasing.preferredProducts[0].brand,'Synthetic');
     execFileSync(process.execPath,['deploy/postgres/grant-runtime.mjs'],{cwd:repository,env:{...process.env,DATABASE_URL:ownerUrl}});
     const live=await startServer(); server=live.server;
     const user=client(live.base,{dali_session:adult.access}); const restricted=client(live.base,{dali_session:child.access});
@@ -127,6 +129,11 @@ test('M1 catalogue upgrade, mappings and merges', { skip: !ownerUrl || !runtimeU
     assert.equal(variant.status,201);
     assert.equal((await user('/catalogue/variants/'+variant.data.id,'PATCH',{mappingStatus:'confirmed'})).status,400);
     assert.equal((await user('/catalogue/variants/'+variant.data.id,'PATCH',{mappingStatus:'confirmed',confirmed:true})).status,200);
+    const secondProduct=(await user('/catalogue/products','POST',{name:'Another pasta',brand:'Alternative'})).data.id;
+    const secondVariant=await user('/catalogue/variants','POST',{productId:secondProduct,packageQuantity:'250',packageUnit:'g',ingredientId:pasta,mappingStatus:'confirmed',confirmed:true});
+    assert.equal(secondVariant.status,201);
+    const importCandidate=await user('/catalogue/candidates','POST',{description:'Synthetic import',source:'import'});
+    assert.equal(importCandidate.data.status,'unmatched');
     const candidate=await user('/catalogue/candidates','POST',{description:'Synthetic purchase',source:'purchase'});
     assert.equal(candidate.status,201);
     assert.equal((await user('/catalogue/candidates/'+candidate.data.id,'PATCH',{ingredientId:source,status:'pending'})).status,200);
@@ -134,8 +141,8 @@ test('M1 catalogue upgrade, mappings and merges', { skip: !ownerUrl || !runtimeU
     assert.equal(merged.status,201,JSON.stringify(merged));
     assert.equal((await user('/catalogue/ingredients/'+source)).data.id,pasta);
     assert.equal((await user('/catalogue/ingredients/'+replacement)).data.substitutions[0],pasta);
-    assert.equal((await user('/catalogue/variants')).data[0].ingredientId,pasta);
-    assert.equal((await user('/catalogue/candidates')).data[0].ingredientId,pasta);
+    assert.ok((await user('/catalogue/variants')).data.every(row=>row.ingredientId===pasta));
+    assert.equal((await user('/catalogue/candidates')).data.find(row=>row.id===candidate.data.id).ingredientId,pasta);
     assert.equal((await user('/catalogue/ingredients?q=Rezance')).data[0].id,pasta);
   } finally { if(server) server.kill('SIGTERM'); await owner.end(); }
 });
