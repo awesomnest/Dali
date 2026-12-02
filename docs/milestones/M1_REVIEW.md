@@ -4,7 +4,7 @@
 
 | Requirement | Acceptance evidence | Remaining coverage |
 |---|---|---|
-| USR-001 | E1.1 account and role checks, linked and non-login profiles, and guests without accounts. | Verify recipe ratings with non-login members in FDB-001. |
+| USR-001 | E1.1 account and role checks, linked and non-login profiles, and guests without accounts. | The maintainer confirmed non-login members cannot submit ratings for now. Member feedback remains scheduled for FDB-001. |
 | HH-001 | The synthetic two-adult, three-child household produces five attendees and four recipe portions. Overrides affect the selected meal and preserve other defaults. | Verify the handoff to plans and recipe execution in M4. |
 | HH-002 | Quick and comprehensive setup use persisted, independently resumable paths. The shared editor remains available after either path finishes. | Activate operational garden and planning features in their scheduled milestones. |
 | HH-003 | Shared and personal settings have separate revisions. The effective view flags conflicting mandatory rules and retains preferences. | Verify that planning consumes effective settings and respects conflicts in M4. Verify AI requests cannot mutate settings when M7 introduces planning integrations. |
