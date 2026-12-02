@@ -4,13 +4,13 @@ Initial state: all implementation and tests pending. Update the row with PR, tes
 
 | Requirement | Epic | Status | Test evidence / PR |
 |---|---|---|---|
-| OPS-001 | [E0.1](milestones/M0_FOUNDATION.md) | Planned | Pending |
-| OPS-002 | [E0.1](milestones/M0_FOUNDATION.md) | Planned | Pending |
-| SEC-001 | [E0.2](milestones/M0_FOUNDATION.md) | Planned | Pending |
-| SEC-002 | [E0.2](milestones/M0_FOUNDATION.md) | Planned | Pending |
-| I18N-001 | [E0.2](milestones/M0_FOUNDATION.md) | Planned | Pending |
-| UI-001 | [E0.2](milestones/M0_FOUNDATION.md) | Planned | Pending |
-| OPS-003 | [E0.3](milestones/M0_FOUNDATION.md) | Planned | Pending |
+| OPS-001 | [E0.1](milestones/M0_FOUNDATION.md) | In progress | [Deployment smoke](../scripts/compose-smoke.sh) passed with Node 26, PostgreSQL 18, Redis 8 and nginx 1.31. Compose started from empty volumes, applied one baseline, bootstrapped an admin, and reported no pending migrations on rerun. The non-root API and network isolation checks passed. Chromium verified sign-in, locale persistence and sign-out through nginx. The cloud proxy CA was supplied as a temporary Docker build secret. |
+| OPS-002 | [E0.1](milestones/M0_FOUNDATION.md) | In progress | Node 26 [configuration](../apps/api/test/config.test.mjs) and [database integration](../apps/api/test/integration.test.mjs) passed on PostgreSQL 18 and Redis 8. Prisma 7 applied one SQL baseline to each disposable database and reported no schema difference. The bootstrap retry and runtime DDL denial tests passed. |
+| SEC-001 | [E0.2](milestones/M0_FOUNDATION.md) | In progress | Node 26 [security integration](../apps/api/test/security.integration.test.mjs) against PostgreSQL 18 and Redis 8 passed with the Prisma 7 baseline, covering CSRF, role checks, access expiry, refresh rotation/replay, logout and audit rollback. Earlier nginx checks verified security headers, the forwarded IP trust boundary and secure cookie attributes. Distributed/shared-IP throttling remains open. |
+| SEC-002 | [E0.2](milestones/M0_FOUNDATION.md) | In progress | Node 22 [synthetic privacy tests](../apps/api/test/privacy.test.mjs) cover consent defaults and revocation, credential encryption and tampering, projection and audit rollback; integration covers privacy endpoint authorization and redaction. Browser sign-in/logout passed with the API on a Docker internal network; a direct outbound connection from that network was denied. No outbound transport exists; future emission-time consent and destination controls remain unverified. |
+| I18N-001 | [E0.2](milestones/M0_FOUNDATION.md) | In progress | Node 22 [message and formatting unit checks](../apps/web/test/foundation.test.ts) pass; Chromium verified Slovak selection persists after reload. Timezone coverage and complete route/notification coverage remain open. |
+| UI-001 | [E0.2](milestones/M0_FOUNDATION.md) | In progress | Node 22 web build passes; [browser smoke check](../tests/e2e/session.spec.mjs) defined; Chromium through nginx verified login/logout and visible focus; 375px and 1280px layouts had no horizontal overflow and light/dark/system base text contrast exceeded 4.5:1. Broader keyboard, component contrast, responsive and MONET design review remain open. |
+| OPS-003 | [E0.3](milestones/M0_FOUNDATION.md) | In progress | Node 26 clean install, lint, ten unit tests, production build and the dependency audit passed. `npm run security:audit` reported zero vulnerabilities. The [CI workflow](../.github/workflows/ci.yml) runs the evidence, integration and deployment gates with the updated tools and service images. Remote CI remains unverified. See [M0 review](milestones/M0_REVIEW.md). |
 | USR-001 | [E1.1](milestones/M1_HOUSEHOLD.md) | Planned | Pending |
 | HH-001 | [E1.1](milestones/M1_HOUSEHOLD.md) | Planned | Pending |
 | HH-002 | [E1.2](milestones/M1_HOUSEHOLD.md) | Planned | Pending |

@@ -1,6 +1,6 @@
 # Testing strategy
 
-Use synthetic data only. M0 establishes commands (intended MONET-style npm run lint, npm test, npm run test:e2e, npm run build), CI, throwaway DB schemas, Redis and network-isolated test stack. No code or executable tests yet.
+Use synthetic data only. M0 establishes commands (intended MONET-style npm run lint, npm test, npm run test:e2e, npm run build), CI, throwaway DB schemas, Redis and network-isolated test stack. E0.1 provides `npm test` for API checks and `npm run build` for both workspaces. Database integration requires a fresh dedicated migrated database and the test URLs described in the API test. Full deployment and offline evidence remains pending in traceability.
 
 | Layer | Coverage |
 |---|---|
@@ -22,3 +22,11 @@ Use synthetic data only. M0 establishes commands (intended MONET-style npm run l
 - High-rated convenience dish cannot dominate weekly variety; invalid AI output fails validation; no AI or calendar personal data leakage; manual fallback.
 
 Link concrete test cases and PR evidence to every requirement in TRACEABILITY.md. Before milestone completion verify acceptance criteria, regressions, docs and security; record skipped/blocked tests explicitly, not as passes.
+
+## M0 commands and evidence policy
+
+Use Node 26.14 or later in the 26.x line and `npm ci`. `npm run lint` checks JavaScript/TypeScript rules and both TypeScript projects; `npm run build` builds both workspaces without a database connection; `npm test` runs workspace tests. Unit tests exclude database cases and do not replace integration. `npm run test:integration` requires a fresh disposable PostgreSQL instance (`CI_ADMIN_DATABASE_URL`, optional `CI_DB_HOST`/`CI_DB_PORT`) and authenticated Redis (`CI_REDIS_URL`); it creates two databases and fixed synthetic roles and runs Prisma migrations, bootstrap, DDL, RBAC, CSRF, replay and audit tests. Never point it at a populated instance.
+
+`npm run security:audit` fails for high or critical npm advisories. `npm run test:deployment` builds images, starts a disposable Compose project, checks missing secrets, non-root API, network isolation and first database initialization and a repeat migration run, and runs `npm run test:e2e` using Chromium (`npx playwright install --with-deps chromium` first). It destroys that dedicated project's volumes on exit. The CI runner must have Docker and network access for dependency and image acquisition; the running application uses the internal Compose network. These automated checks do not replace manual migration review, accessibility review, image vulnerability scanning, or independent maintainer review.
+
+For pull requests `npm run check:evidence -- <base-sha>` rejects implementation changes unless the diff adds an Unreleased changelog entry and a requirement traceability row with evidence. Reviewers must check that the row identifies the affected requirement and that its evidence is real; the gate cannot judge semantic completeness. Docs-only changes do not require a new implementation evidence row or changelog entry, but must record applicable link, spelling, accuracy or rendering checks in the PR and must not claim unrun tests. CI still runs the automated suite for docs-only changes.

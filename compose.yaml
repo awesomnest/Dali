@@ -1,0 +1,81 @@
+name: dali
+services:
+  db:
+    build: ./deploy/postgres
+    environment:
+      POSTGRES_DB: dali
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      DALI_MIGRATOR_PASSWORD: ${DALI_MIGRATOR_PASSWORD:?Set DALI_MIGRATOR_PASSWORD}
+      DALI_RUNTIME_PASSWORD: ${DALI_RUNTIME_PASSWORD:?Set DALI_RUNTIME_PASSWORD}
+    entrypoint: ["/bin/sh", "-c", "case \"$$POSTGRES_PASSWORD:$$DALI_MIGRATOR_PASSWORD:$$DALI_RUNTIME_PASSWORD\" in *CHANGE_ME*) echo 'Replace example database passwords' >&2; exit 1;; esac; exec docker-entrypoint.sh postgres"]
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d dali"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [backend]
+  redis:
+    image: redis:8.8.4-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    entrypoint: ["/bin/sh", "-c", "case \"$$REDIS_PASSWORD\" in *CHANGE_ME*) echo 'Replace example Redis password' >&2; exit 1;; esac; exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes"]
+    user: "999:1000"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [backend]
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["sh", "-c", "case \"$$DATABASE_URL\" in *CHANGE_ME*) echo 'Replace example database password' >&2; exit 1;; esac; npm run migrate --workspace @dali/api && node deploy/postgres/grant-runtime.mjs"]
+    environment:
+      DATABASE_URL: ${MIGRATOR_DATABASE_URL:?Set MIGRATOR_DATABASE_URL}
+    depends_on:
+      db: {condition: service_healthy}
+    restart: "no"
+    networks: [backend]
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["sh", "-c", "case \"$$DATABASE_URL:$$REDIS_URL\" in *CHANGE_ME*) echo 'Replace example connection passwords' >&2; exit 1;; esac; exec node apps/api/dist/main.js"]
+    environment:
+      API_HOST: 0.0.0.0
+      API_PORT: 3000
+      TRUST_PROXY: "true"
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      REDIS_URL: ${REDIS_URL:?Set REDIS_URL}
+      PRIVACY_ENCRYPTION_KEY: ${PRIVACY_ENCRYPTION_KEY:?Set PRIVACY_ENCRYPTION_KEY}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    networks: [backend]
+  proxy:
+    build:
+      context: .
+      dockerfile: deploy/proxy/Dockerfile
+    ports:
+      - "127.0.0.1:${DALI_HTTP_PORT:-8080}:8080"
+    depends_on:
+      api: {condition: service_healthy}
+    networks: [frontend, backend]
+volumes:
+  db-data:
+  redis-data:
+networks:
+  frontend:
+  backend:
+    internal: true
