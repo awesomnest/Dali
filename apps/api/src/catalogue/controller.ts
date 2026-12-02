@@ -120,6 +120,8 @@ export class CatalogueController {
   merge(@Req() r:Request,@Param('id') raw:string,@Body() input:unknown) { return householdWrite(r,'manage','catalogue.ingredient.merge',async db=>{
     const source=uuid(raw), target=await activeIngredient(db,uuid(object(input,['targetId']).targetId));
     if (source===target || await activeIngredient(db,source)!==source) throw new BadRequestException('Invalid merge');
+    const recipeRefs = await db.query('SELECT 1 FROM recipe_version_ingredients WHERE ingredient_id=$1 LIMIT 1',[source]);
+    if (recipeRefs.rowCount) throw new BadRequestException('Ingredient with recipe history cannot be merged');
     const referenced = await db.query('SELECT 1 FROM inventory_events WHERE ingredient_id=$1 LIMIT 1',[source]);
     if (referenced.rowCount) throw new BadRequestException('Ingredient with inventory history cannot be merged');
     const sourceRow=await db.query<{data:Data}>('SELECT data FROM catalogue_ingredients WHERE id=$1',[source]);

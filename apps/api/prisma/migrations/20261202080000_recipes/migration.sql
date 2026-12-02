@@ -1,0 +1,8 @@
+BEGIN;
+CREATE TABLE recipes (id uuid PRIMARY KEY, state text NOT NULL CHECK(state IN ('draft','accepted','archived','rejected')), current_version integer NOT NULL CHECK(current_version>0), created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE recipe_versions (recipe_id uuid NOT NULL REFERENCES recipes(id), version integer NOT NULL CHECK(version>0), data jsonb NOT NULL CHECK(jsonb_typeof(data)='object'), actor_id uuid NOT NULL REFERENCES users(id), created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(recipe_id,version));
+CREATE TABLE recipe_version_ingredients (recipe_id uuid NOT NULL, version integer NOT NULL, ingredient_id uuid NOT NULL REFERENCES catalogue_ingredients(id), PRIMARY KEY(recipe_id,version,ingredient_id), FOREIGN KEY(recipe_id,version) REFERENCES recipe_versions(recipe_id,version));
+CREATE TABLE recipe_view_preferences (user_id uuid PRIMARY KEY REFERENCES users(id), view text NOT NULL CHECK(view IN ('concise','detailed')));
+CREATE TABLE recipe_import_reviews (id uuid PRIMARY KEY, data jsonb NOT NULL CHECK(jsonb_typeof(data)='object'), status text NOT NULL CHECK(status IN ('pending','accepted')), recipe_id uuid REFERENCES recipes(id), actor_id uuid NOT NULL REFERENCES users(id), created_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE prepared_batches ADD COLUMN recipe_id uuid, ADD COLUMN recipe_version integer, ADD CONSTRAINT prepared_batches_recipe_version_fk FOREIGN KEY(recipe_id,recipe_version) REFERENCES recipe_versions(recipe_id,version), ADD CONSTRAINT prepared_batches_recipe_pair CHECK ((recipe_id IS NULL) = (recipe_version IS NULL));
+COMMIT;
