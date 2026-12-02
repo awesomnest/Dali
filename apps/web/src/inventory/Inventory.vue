@@ -63,7 +63,16 @@ async function load() {
 }
 async function mutate(action: () => Promise<unknown>) {
   busy.value = true; feedback.value = undefined;
-  try { await action(); pending = undefined; const refreshed = await load(); feedback.value = refreshed ? 'saved' : 'savedRefreshFailed'; }
+  try {
+    await action();
+    pending = undefined;
+    let refreshed = await load();
+    if (refreshed && selectedBatch.value) {
+      try { batchHistory.value = await inventory.batchHistory(selectedBatch.value); }
+      catch { refreshed = false; }
+    }
+    feedback.value = refreshed ? 'saved' : 'savedRefreshFailed';
+  }
   catch (error) { feedback.value = error instanceof RequestError && error.status === 409 ? 'conflict' : 'error'; }
   finally { busy.value = false; }
 }

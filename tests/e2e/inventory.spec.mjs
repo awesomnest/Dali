@@ -5,6 +5,7 @@ async function open(page, role) {
   const requests = [];
   const balances = [{ ingredientId: ingredient.id, variantId: null, location: 'Pantry', unit: 'g', quantity: '10.000000', reserved: '2.000000', available: '8.000000', confidence: 'estimated', uncertainty: ['scale ± 1 g'] }];
   const batch = { id: '00d00000-0000-4000-8000-000000000002', name: 'Stock', actualYield: '4.000000', unit: 'l', preparedAt: '2026-01-01T10:00:00.000Z', source: 'Synthetic', consumeBy: null, confidence: 'unknown', uncertainty: '', status: 'available', safety: 'unverifiable', locations: [{ location: 'Freezer', storageMethod: 'freezer', quantity: '3.000000', reserved: '1.000000', available: '2.000000' }] };
+  let historyVersion = 0;
   await page.route('**/api/**', async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -30,7 +31,10 @@ async function open(page, role) {
     }
     if (path === '/api/inventory/reservations') return route.fulfill({ json: [] });
     if (path === '/api/inventory/batches') return route.fulfill({ json: [batch] });
-    if (path === `/api/inventory/batches/${batch.id}/operations`) return route.fulfill({ json: [{ id: 'one', kind: 'transfer', location: 'Freezer', storageMethod: 'freezer', quantity: '3.000000', reservedDelta: '0.000000', reason: 'freeze', occurredAt: '2026-01-02T10:00:00.000Z' }] });
+    if (path === `/api/inventory/batches/${batch.id}/operations`) {
+      if (request.method() === 'POST') { historyVersion++; return route.fulfill({ json: batch, status: 201 }); }
+      return route.fulfill({ json: [{ id: 'one', kind: 'transfer', location: 'Freezer', storageMethod: 'freezer', quantity: '3.000000', reservedDelta: '0.000000', reason: historyVersion ? 'updated history' : 'freeze', occurredAt: '2026-01-02T10:00:00.000Z' }] });
+    }
     throw new Error(`Unexpected request ${path}`);
   });
   await page.goto(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/');
@@ -47,6 +51,12 @@ test('inventory exposes uncertainty, batch history and keyboard stock entry in b
   await expect(panel.getByText(/Prepared at: 2026-01-01/)).toBeVisible();
   await panel.getByRole('button', { name: 'View history' }).press('Enter');
   await expect(panel.getByText(/2026-01-02.*Freezer/)).toBeVisible();
+  const batchAction = panel.getByRole('heading', { name: 'Batch actions' }).locator('..');
+  await batchAction.locator('select').nth(1).selectOption('Freezer');
+  await batchAction.getByLabel('Quantity').fill('1');
+  await batchAction.getByLabel('Reason').fill('eat');
+  await batchAction.getByRole('button', { name: 'Save' }).press('Enter');
+  await expect(panel.getByText(/updated history/)).toBeVisible();
   const stockForm = panel.getByRole('heading', { name: 'Add or adjust stock' }).locator('xpath=following-sibling::form[1]');
   await stockForm.locator('select').nth(1).selectOption(ingredient.id);
   await stockForm.locator('select').nth(3).selectOption('Pantry');
