@@ -7,6 +7,7 @@ All notable changes are documented here following Keep a Changelog. No applicati
 - Add E0.1 Vue shell, database roles and initial migration, admin bootstrap, authenticated queue, and Compose deployment scaffolding. Deployment gate remains open pending full verification.
 
 ### Added
+- Record M2 maintainer approval and pin the MONET 0.4.0 contract audit; expose disabled connector status and conservative synthetic food-line reconciliation while scoped service access is unavailable.
 - Add a bilingual recipe library with versioned editing, reviewed imports, shareable exports, portion scaling, and personal display preferences.
 - Track inventory events, transfers, reservations, prepared batches, stock confidence, and storage warnings in English and Slovak.
 - Add a bilingual ingredient catalogue with commercial product and package mappings, review of uncertain matches, and fixed-precision quantity and yield conversions.
