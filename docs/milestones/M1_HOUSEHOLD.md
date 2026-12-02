@@ -74,7 +74,4 @@ Quick setup covers basic preferences, purchasing, and kitchen settings. Comprehe
 
 ## Completion gate
 
-- [ ] All epic acceptance criteria verified and linked to requirement IDs.
-- [ ] Unit, integration, applicable end-to-end, security and accessibility checks pass.
-- [ ] Migration, configuration, API and user documentation updated as applicable.
-- [ ] No mandatory dependency unresolved; milestone review approved before proceeding.
+The maintainer approved M1 on 2 December 2026 and authorized M2. The [maintainer review](M1_REVIEW.md) links existing evidence and records acceptance checks assigned to later milestones, including the clarification on non-login ratings.

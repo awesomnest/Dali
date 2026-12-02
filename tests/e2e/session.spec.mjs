@@ -99,3 +99,41 @@ test('settings complete quick setup with local-only requests, resume, and stay e
   await expect(page.getByLabel('Ciele plánovania')).toHaveValue(edited);
   expect(externalRequests).toEqual([]);
 });
+
+test('catalogue edits and product mapping persist through the real API', async ({ page }) => {
+  await page.goto(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/');
+  await page.locator('#email').fill('admin@example.invalid');
+  await page.locator('#password').fill('synthetic-password-for-e2e');
+  await page.locator('form button').click();
+  await expect(page.getByTestId('signed-in')).toContainText('admin@example.invalid');
+  if (await page.locator('html').getAttribute('lang') !== 'en') {
+    await page.locator('header select').first().selectOption('en');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  }
+  await page.getByRole('button', { name: 'Open catalogue' }).click();
+  const panel = page.getByRole('region', { name: 'Food catalogue' });
+  await panel.getByRole('button', { name: 'Choose Pasta' }).click();
+  await panel.getByRole('button', { name: 'Edit', exact: true }).click();
+  const correction = String(50 + Math.floor(Math.random() * 40));
+  await panel.getByLabel('Piece weight (g)', { exact: true }).fill(correction);
+  await panel.getByLabel('Uncertainty · Piece weight (g)').fill('synthetic estimate');
+  await panel.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(panel.getByText(`${correction} · Uncertainty: synthetic estimate`)).toBeVisible();
+  const product = `Synthetic pasta ${crypto.randomUUID()}`;
+  const productForm = panel.getByRole('heading', { name: 'Add product' }).locator('..');
+  await productForm.getByLabel('Name', { exact: true }).fill(product);
+  await productForm.getByLabel('Brand').fill('Synthetic');
+  await productForm.getByRole('button', { name: 'Create' }).click();
+  const variant = panel.getByRole('heading', { name: 'Add package' }).locator('..');
+  await variant.locator('select').nth(0).selectOption({ label: `Synthetic ${product}` });
+  await variant.getByLabel('Package quantity').fill('500');
+  await variant.locator('select').nth(2).selectOption({ label: 'Pasta' });
+  await variant.getByLabel('I confirm this ingredient mapping.').check();
+  await variant.getByRole('button', { name: 'Create' }).click();
+  await expect(panel.getByText(`Synthetic ${product} · 500 g · Pasta · Confirmed`)).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Open catalogue' }).click();
+  await expect(panel.getByText(`Synthetic ${product} · 500 g · Pasta · Confirmed`)).toBeVisible();
+  await panel.getByRole('button', { name: 'Choose Pasta' }).click();
+  await expect(panel.getByText(`${correction} · Uncertainty: synthetic estimate`)).toBeVisible();
+});
