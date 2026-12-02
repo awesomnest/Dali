@@ -59,3 +59,21 @@ test('exports use nested allowlists and do not expose private feedback', () => {
   }
   assert.throws(() => exportRecipe(data, 'html'));
 });
+
+test('collection and ingredient exports exclude unrelated private data', async () => {
+  const { exportRecipeCollection, exportIngredients } = await import('../dist/recipes/domain.js');
+  const ingredient = { id: 'synthetic', nameEn: 'Pasta', nameSk: 'Cestoviny', aliasesEn: [], aliasesSk: [], category: 'grain', canonicalUnit: 'g', shelfLife: '', seasonality: '', storage: '', substitutions: [], conversions: { pieceWeightGrams: { value: '10', uncertainty: '± 2', secret: 'private nested' }, hostile: { value: 'private field', uncertainty: '' } }, ratings: ['private rating'] };
+  for (const format of ['json', 'markdown']) {
+    const recipes = exportRecipeCollection([recipe(), recipe()], format);
+    assert.ok(!recipes.includes('secret feedback'));
+    assert.ok(!recipes.includes('secret history'));
+    const ingredients = exportIngredients([ingredient], format);
+    assert.match(ingredients, /Pasta/);
+    assert.match(ingredients, /± 2/);
+    assert.ok(!ingredients.includes('private rating'));
+    assert.ok(!ingredients.includes('private nested'));
+    assert.ok(!ingredients.includes('private field'));
+  }
+  assert.throws(() => exportIngredients([ingredient], 'html'));
+  assert.throws(() => exportRecipeCollection([], 'html'));
+});

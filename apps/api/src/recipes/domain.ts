@@ -142,3 +142,44 @@ export function exportRecipe(data: RecipeData, format: 'json' | 'markdown'): str
   }
   return lines.join('\n');
 }
+
+export interface IngredientExport {
+  id: string;
+  nameEn: string;
+  nameSk: string;
+  aliasesEn: string[];
+  aliasesSk: string[];
+  category: string;
+  canonicalUnit: string;
+  shelfLife: string;
+  seasonality: string;
+  storage: string;
+  substitutions: string[];
+  conversions: Record<string, { value: string; uncertainty: string }>;
+}
+
+/** Export a recipe collection with the same per-recipe privacy projection. */
+export function exportRecipeCollection(recipes: RecipeData[], format: 'json' | 'markdown'): string {
+  if (format === 'json') return JSON.stringify(recipes.map(recipe => JSON.parse(exportRecipe(recipe, 'json'))), null, 2);
+  if (format === 'markdown') return recipes.map(recipe => exportRecipe(recipe, 'markdown')).join('\n---\n\n');
+  throw new RangeError('Unsupported export format');
+}
+
+/** Export only generic catalogue data, excluding internal mapping and household history. */
+export function exportIngredients(ingredients: IngredientExport[], format: 'json' | 'markdown'): string {
+  const allowedConversionKeys = ['pieceWeightGrams', 'densityGramsPerMl', 'edibleYield', 'cookingYield'];
+  const safe = ingredients.map(item => ({
+    id: item.id, nameEn: item.nameEn, nameSk: item.nameSk, aliasesEn: [...item.aliasesEn], aliasesSk: [...item.aliasesSk],
+    category: item.category, canonicalUnit: item.canonicalUnit, shelfLife: item.shelfLife, seasonality: item.seasonality,
+    storage: item.storage, substitutions: [...item.substitutions],
+    conversions: Object.fromEntries(allowedConversionKeys.filter(key => item.conversions[key]).map(key => [key, {
+      value: item.conversions[key].value, uncertainty: item.conversions[key].uncertainty,
+    }])),
+  }));
+  if (format === 'json') return JSON.stringify(safe, null, 2);
+  if (format === 'markdown') {
+    // A JSON block keeps nested quantities and uncertainty readable and inert in Markdown.
+    return `# Ingredient catalogue\n\n\`\`\`json\n${JSON.stringify(safe, null, 2).replace(/`/g, '\\u0060')}\n\`\`\`\n`;
+  }
+  throw new RangeError('Unsupported export format');
+}
