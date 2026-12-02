@@ -38,6 +38,10 @@ Ingredient UUIDs remain resolvable after a merge. Generic ingredients and commer
 
 Dependencies: E2.1; previous milestone gate where applicable. Implement in a focused topic branch/PR (split only with traceability retained). All requirements below are Core and planned.
 
+Inventory quantities use the ingredient's canonical unit after exact dimensional conversion. Stock and batch events are append-only, and reservations affect availability independently of the physical balance. Retries reuse their original result. Prepared food retains its original preparation time and the recorded use window is only one part of [safe storage](../architecture/FOOD_STORAGE_GUIDANCE.md).
+
+To protect existing history, an ingredient with inventory events cannot currently be merged, and a storage location with inventory history cannot be removed or retyped. These constraints remain until stable historical reference migration is supported.
+
 ### INV-001 — Event ledger and adjustments
 
 **Requirement / rationale:** Local inventory by ingredient/product, storage and quantity; initial stock, purchase, harvest, gifts, waste, correction, transfer, preservation and consumption recorded as immutable events or compensations with actor/time/reason; balances derived atomically.

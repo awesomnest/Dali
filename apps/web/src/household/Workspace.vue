@@ -11,6 +11,8 @@ import Preferences from '../settings/Preferences.vue';
 import { settingsMessages } from '../settings/messages';
 import Catalogue from '../catalogue/Catalogue.vue';
 import { catalogueMessages } from '../catalogue/messages';
+import Inventory from '../inventory/Inventory.vue';
+import { inventoryMessages } from '../inventory/messages';
 
 const props = defineProps<{ locale: Locale; user: User }>();
 const emit = defineEmits<{ accountChanged: [account: Account, passwordChanged: boolean] }>();
@@ -20,6 +22,7 @@ const admin = computed(() => props.user.role === 'ADMIN');
 const profile = ref<Household>();
 const preferences = ref(false);
 const showCatalogue = ref(false);
+const showInventory = ref(false);
 const members = ref<Member[]>([]);
 const accounts = ref<Account[]>([]);
 const name = ref('');
@@ -86,6 +89,7 @@ function saveAccount(account: Account, passwordChanged: boolean) {
         <a href="#attendance-title">{{ t.attendance }}</a>
         <button type="button" :aria-controls="preferences ? 'preferences-panel' : undefined" :aria-expanded="preferences" @click="preferences = !preferences">{{ settingsMessages[locale][preferences ? 'close' : 'open'] }}</button>
         <button type="button" :aria-expanded="showCatalogue" :aria-controls="showCatalogue ? 'catalogue-panel' : undefined" @click="showCatalogue = !showCatalogue">{{ catalogueMessages[locale][showCatalogue ? 'close' : 'open'] }}</button>
+        <button type="button" :aria-expanded="showInventory" :aria-controls="showInventory ? 'inventory-panel' : undefined" @click="showInventory = !showInventory">{{ inventoryMessages[locale][showInventory ? 'close' : 'open'] }}</button>
       </nav>
       <section id="household-settings" class="household-panel" aria-labelledby="settings-title">
         <h2 id="settings-title" tabindex="-1">{{ t.settings }}</h2>
@@ -99,6 +103,7 @@ function saveAccount(account: Account, passwordChanged: boolean) {
       </section>
       <Preferences v-if="preferences" :locale="locale" />
       <Catalogue v-if="showCatalogue" :locale="locale" />
+      <Inventory v-if="showInventory" :locale="locale" />
       <Members :locale="locale" :admin="admin" :members="members" :accounts="accounts" @saved="saveMember" />
       <Accounts v-if="admin" :locale="locale" :accounts="accounts" @saved="saveAccount" />
       <Attendance :locale="locale" :members="members" />

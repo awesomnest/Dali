@@ -10,6 +10,12 @@ model User {
   locale       String   @default("en")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
+  inventoryCommands InventoryCommand[]
+  inventoryEvents InventoryEvent[]
+  inventoryReservations InventoryReservation[]
+  inventoryReleases InventoryReservationRelease[]
+  preparedBatches PreparedBatch[]
+  preparedBatchEvents PreparedBatchEvent[]
   sessions               AuthSession[]
   auditEvents            AuditEvent[]
   privacyConsents        PrivacyConsent[]
@@ -161,6 +167,8 @@ model CatalogueIngredient {
   sources CatalogueIngredient[] @relation("IngredientMerge")
   variants CatalogueVariant[]
   candidates CatalogueCandidate[]
+  inventoryEvents InventoryEvent[]
+  inventoryReservations InventoryReservation[]
   @@map("catalogue_ingredients")
 }
 model CatalogueProduct {
@@ -176,6 +184,8 @@ model CatalogueVariant {
   ingredientId String? @map("ingredient_id") @db.Uuid
   product CatalogueProduct @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   ingredient CatalogueIngredient? @relation(fields: [ingredientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  inventoryEvents InventoryEvent[]
+  inventoryReservations InventoryReservation[]
   @@map("catalogue_variants")
 }
 model CatalogueCandidate {
@@ -184,4 +194,95 @@ model CatalogueCandidate {
   ingredientId String? @map("ingredient_id") @db.Uuid
   ingredient CatalogueIngredient? @relation(fields: [ingredientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   @@map("catalogue_candidates")
+}
+
+model InventoryCommand {
+  key String @id
+  actor User @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  actorId String @map("actor_id") @db.Uuid
+  requestHash String @map("request_hash")
+  response Json @db.JsonB
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@map("inventory_commands")
+}
+model InventoryEvent {
+  id String @id @db.Uuid
+  actor User @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ingredient CatalogueIngredient @relation(fields: [ingredientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  variant CatalogueVariant? @relation(fields: [variantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  compensates InventoryEvent? @relation("InventoryCorrection", fields: [compensatesId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  corrections InventoryEvent[] @relation("InventoryCorrection")
+  commandKey String @map("command_key")
+  actorId String @map("actor_id") @db.Uuid
+  kind String
+  ingredientId String @map("ingredient_id") @db.Uuid
+  variantId String? @map("variant_id") @db.Uuid
+  location String
+  unit String
+  delta Decimal @db.Decimal(20,6)
+  reservedDelta Decimal @default(0) @map("reserved_delta") @db.Decimal(20,6)
+  confidence String
+  uncertainty String
+  reason String
+  source String
+  compensatesId String? @map("compensates_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@map("inventory_events")
+}
+model InventoryReservation {
+  id String @id @db.Uuid
+  actor User @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ingredient CatalogueIngredient @relation(fields: [ingredientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  variant CatalogueVariant? @relation(fields: [variantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  release InventoryReservationRelease?
+  ingredientId String @map("ingredient_id") @db.Uuid
+  variantId String? @map("variant_id") @db.Uuid
+  location String
+  unit String
+  quantity Decimal @db.Decimal(20,6)
+  actorId String @map("actor_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@map("inventory_reservations")
+}
+model InventoryReservationRelease {
+  actor User @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reservation InventoryReservation @relation(fields: [reservationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reservationId String @id @map("reservation_id") @db.Uuid
+  actorId String @map("actor_id") @db.Uuid
+  reason String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@map("inventory_reservation_releases")
+}
+model PreparedBatch {
+  id String @id @db.Uuid
+  actor User @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  events PreparedBatchEvent[]
+  name String
+  actualYield Decimal @map("actual_yield") @db.Decimal(20,6)
+  unit String
+  preparedAt DateTime @map("prepared_at") @db.Timestamptz(6)
+  source String
+  consumeBy DateTime? @map("consume_by") @db.Timestamptz(6)
+  confidence String
+  uncertainty String
+  actorId String @map("actor_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@map("prepared_batches")
+}
+model PreparedBatchEvent {
+  id String @id @db.Uuid
+  actor User @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  batch PreparedBatch @relation(fields: [batchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  commandKey String @map("command_key")
+  batchId String @map("batch_id") @db.Uuid
+  actorId String @map("actor_id") @db.Uuid
+  kind String
+  location String
+  storageMethod String @map("storage_method")
+  delta Decimal @db.Decimal(20,6)
+  reservedDelta Decimal @default(0) @map("reserved_delta") @db.Decimal(20,6)
+  reason String
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@map("prepared_batch_events")
 }

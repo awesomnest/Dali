@@ -137,3 +137,64 @@ test('catalogue edits and product mapping persist through the real API', async (
   await panel.getByRole('button', { name: 'Choose Pasta' }).click();
   await expect(panel.getByText(`${correction} · Uncertainty: synthetic estimate`)).toBeVisible();
 });
+
+test('inventory stock and prepared batch persist through deployed API', async ({ page }) => {
+  await page.goto(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/');
+  await page.locator('#email').fill('admin@example.invalid');
+  await page.locator('#password').fill('synthetic-password-for-e2e');
+  await page.locator('form button').click();
+  await expect(page.getByTestId('signed-in')).toContainText('admin@example.invalid');
+  if (await page.locator('html').getAttribute('lang') !== 'en') {
+    await page.locator('header select').first().selectOption('en');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  }
+  const suffix = Date.now().toString(36);
+  const pantry = `Test pantry ${suffix}`;
+  const freezer = `Test freezer ${suffix}`;
+  const updated = await page.evaluate(async ({ pantry, freezer }) => {
+    const response = await fetch('/api/household/settings');
+    const settings = await response.json();
+    const csrf = await (await fetch('/api/auth/csrf')).json();
+    const storage = (name, type) => ({ name, type, capacity: '', fullness: 'available', temperature: '', seasonalNotes: '', limitations: '', preferredCategories: [] });
+    const kitchen = { ...settings.household.kitchen, storage: [...settings.household.kitchen.storage, storage(pantry, 'pantry'), storage(freezer, 'freezer')] };
+    const saved = await fetch('/api/household/settings/household', { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf.csrfToken }, body: JSON.stringify({ revision: settings.revisions.household, values: { kitchen } }) });
+    return saved.status;
+  }, { pantry, freezer });
+  expect(updated).toBe(200);
+  await page.getByRole('button', { name: 'Open inventory' }).click();
+  const panel = page.getByRole('region', { name: 'Inventory' });
+  const stockForm = panel.getByRole('heading', { name: 'Add or adjust stock' }).locator('xpath=following-sibling::form[1]');
+  await stockForm.locator('select').nth(1).selectOption({ label: 'Pasta' });
+  await stockForm.locator('select').nth(3).selectOption(pantry);
+  await stockForm.getByLabel('Quantity', { exact: true }).fill('100');
+  await stockForm.getByLabel('Reason', { exact: true }).fill('Synthetic opening');
+  await stockForm.getByLabel('Source', { exact: true }).fill('Synthetic test');
+  await stockForm.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(panel.getByRole('status')).toHaveText('Saved.');
+  await expect(panel.getByText(new RegExp(`${pantry}.*100\\.000000 g`))).toBeVisible();
+  const batchName = `Synthetic batch ${suffix}`;
+  const batchForm = panel.getByRole('heading', { name: 'Create prepared batch' }).locator('..');
+  await batchForm.getByLabel('Name', { exact: true }).fill(batchName);
+  await batchForm.getByLabel('Actual yield').fill('4');
+  await batchForm.getByLabel('Prepared at').fill('2026-01-01T10:00');
+  await batchForm.getByLabel('Source', { exact: true }).fill('Synthetic kitchen');
+  await batchForm.locator('select').nth(1).selectOption(pantry);
+  await batchForm.getByRole('button', { name: 'Create prepared batch' }).click();
+  await expect(panel.getByText(batchName, { exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Open inventory' }).click();
+  await expect(panel.getByText(new RegExp(`${pantry}.*100\\.000000 g`))).toBeVisible();
+  await expect(panel.getByText(batchName, { exact: true })).toBeVisible();
+  const row = panel.getByText(batchName, { exact: true }).locator('xpath=ancestor::li[1]');
+  await row.getByRole('button', { name: 'View history' }).click();
+  const actionForm = panel.getByRole('heading', { name: 'Batch actions' }).locator('..');
+  await actionForm.locator('select').nth(0).selectOption('transfer');
+  await actionForm.locator('select').nth(1).selectOption(pantry);
+  await actionForm.locator('select').nth(2).selectOption(freezer);
+  await actionForm.getByLabel('Quantity').fill('2');
+  await actionForm.getByLabel('Reason').fill('Synthetic freezing');
+  await actionForm.getByRole('button', { name: 'Save' }).click();
+  await expect(panel.getByRole('status')).toHaveText('Saved.');
+  await expect(row.getByText(new RegExp(`${freezer}.*2\\.000000`))).toBeVisible();
+  await expect(row.getByText(/2026-01-01/)).toBeVisible();
+});

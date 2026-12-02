@@ -11,6 +11,7 @@ import { loadConfig } from './config.js';
 import { AuthController, PrivacyController, pool } from './auth.js';
 import { HouseholdController } from './household/controller.js';
 import { SettingsController } from './settings/controller.js';
+import { InventoryController } from './inventory/controller.js';
 import { CatalogueController } from './catalogue/controller.js';
 
 const config = loadConfig(process.env);
@@ -69,7 +70,7 @@ class QueueLifecycle implements OnApplicationShutdown {
   async onApplicationShutdown(): Promise<void> { await Promise.all([queue.close(), pool.end()]); }
 }
 
-@Module({ controllers: [HealthController, AuthController, PrivacyController, HouseholdController, SettingsController, CatalogueController], providers: [QueueLifecycle] })
+@Module({ controllers: [HealthController, AuthController, PrivacyController, HouseholdController, SettingsController, CatalogueController, InventoryController], providers: [QueueLifecycle] })
 class AppModule {}
 
 async function bootstrap(): Promise<void> {
