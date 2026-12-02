@@ -42,7 +42,14 @@ test('authentication, CSRF, role checks, rotation replay and audit atomicity', {
     assert.equal((await (await request('/auth/me')).json()).role,'ADMIN');
     assert.equal((await request('/auth/me','PATCH',{locale:'sk'})).status,200);
     assert.equal((await (await request('/auth/me')).json()).locale,'sk');
+    assert.equal((await request('/privacy/consents')).status,200);
+    assert.equal((await request('/privacy/consents/ai','PUT',{enabled:true},false)).status,403);
+    assert.equal((await request('/privacy/consents/unknown','PUT',{enabled:true})).status,400);
     assert.equal((await request('/privacy/consents/ai','PUT',{enabled:true})).status,200);
+    assert.equal((await request('/privacy/credentials/example','PUT',{secret:'synthetic-secret'})).status,200);
+    const stored=await owner.query('SELECT ciphertext FROM integration_credentials WHERE provider=$1',['example']);
+    assert(!stored.rows[0].ciphertext.includes('synthetic-secret'));
+    assert.equal((await request('/privacy/credentials/example','PUT',{secret:'synthetic-secret'},false)).status,403);
     const old=jar.dali_session;
     assert.equal((await request('/auth/refresh','POST')).status,200); const rotated=jar.dali_session; assert.notEqual(rotated,old);
     jar.dali_session=old; assert.equal((await request('/auth/refresh','POST')).status,401);
@@ -51,11 +58,12 @@ test('authentication, CSRF, role checks, rotation replay and audit atomicity', {
       assert.equal((await request('/auth/login','POST',{email:`${role}@example.invalid`,password})).status,200);
       assert.equal((await request('/privacy/consents')).status,403);
       assert.equal((await request('/privacy/consents/ai','PUT',{enabled:false})).status,403);
+      assert.equal((await request('/privacy/credentials/example','PUT',{secret:'synthetic-secret'})).status,403);
       assert.equal((await request('/auth/logout','POST')).status,200);
     }
     await assert.rejects(runtime.query("UPDATE audit_events SET action='altered'"),e=>e.code==='42501');
     await assert.rejects(runtime.query('DELETE FROM audit_events'),e=>e.code==='42501');
-    const events=await owner.query('SELECT action FROM audit_events'); assert(events.rows.some(r=>r.action==='auth.replay')); assert(events.rows.some(r=>r.action==='user.locale.update'));
+    const events=await owner.query('SELECT action,metadata FROM audit_events'); assert(!JSON.stringify(events.rows).includes('synthetic-secret'));  assert(events.rows.some(r=>r.action==='auth.replay')); assert(events.rows.some(r=>r.action==='user.locale.update'));
     // Remove audit write privilege: failed mutation must roll back together with its audit.
     assert.equal((await request('/auth/login','POST',{email:'admin@example.invalid',password})).status,200);
     await owner.query('REVOKE INSERT ON audit_events FROM dali_runtime');

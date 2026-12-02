@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, HttpException, Param, Patch, Post, Put, Req, Res } from '@nestjs/common';
-import { ApiBody, ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiCookieAuth, ApiHeader, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { hash, verify, argon2id } from 'argon2';
 import pg from 'pg';
@@ -56,15 +56,15 @@ async function admin(req: Request): Promise<User> {
   if (user.role !== 'ADMIN') throw new HttpException('Forbidden', 403);
   return user;
 }
-async function limit(req: Request): Promise<void> {
+async function limit(req: Request, email: string): Promise<void> {
   const redis = createClient({ url: config.redisUrl, socket: { connectTimeout: 2000, reconnectStrategy: false } });
   redis.on('error', () => {});
   try {
     await redis.connect();
     // Use a hash to avoid retaining IP addresses in Redis keys.
-    const key = `dali:login:${digest(req.ip ?? 'unknown')}`;
-    const count = await redis.eval("local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],60) end; return n", { keys:[key], arguments:[] });
-    if (Number(count) > 10) throw new HttpException('Too many requests', 429);
+    const keys = [`dali:login:ip:${digest(req.ip ?? 'unknown')}`, `dali:login:account:${digest(email)}`];
+    const counts = await redis.eval("local a=redis.call('INCR',KEYS[1]); if a==1 then redis.call('EXPIRE',KEYS[1],60) end; local b=redis.call('INCR',KEYS[2]); if b==1 then redis.call('EXPIRE',KEYS[2],60) end; return {a,b}", { keys, arguments:[] }) as number[];
+    if (Number(counts[0]) > 100 || Number(counts[1]) > 10) throw new HttpException('Too many requests', 429);
   } catch (e) {
     if (e instanceof HttpException) throw e;
     throw new HttpException('Authentication temporarily unavailable', 503);
@@ -74,16 +74,17 @@ async function limit(req: Request): Promise<void> {
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  @Get('csrf') @ApiOperation({summary:'Issue a CSRF token for same-origin requests'})
+  @Get('csrf') @ApiOkResponse({schema:{type:'object',required:['csrfToken'],properties:{csrfToken:{type:'string'}}}}) @ApiOperation({summary:'Issue a CSRF token for same-origin requests'})
   getCsrf(@Res({passthrough:true}) res: Response): {csrfToken:string} {
     const token = random(); cookie(res, 'dali_csrf', token, 3600); return {csrfToken:token};
   }
-  @Post('login') @HttpCode(200)
+  @Post('login') @HttpCode(200) @ApiHeader({name:'X-CSRF-Token',required:true}) @ApiOkResponse({schema:{type:'object',properties:{ok:{type:'boolean'}}}})
   @ApiBody({schema:{type:'object',required:['email','password'],properties:{email:{type:'string'},password:{type:'string',format:'password'}}}})
   async login(@Req() req: Request, @Res({passthrough:true}) res: Response, @Body() input: unknown): Promise<{ok:boolean}> {
-    csrf(req); await limit(req);
+    csrf(req);
     const body = object(input,['email','password']);
     if (typeof body.email !== 'string' || typeof body.password !== 'string' || body.email.length > 254 || body.password.length > 1024) throw new HttpException('Invalid request', 400);
+    await limit(req, body.email.trim().toLowerCase());
     const result = await pool.query<User & {password_hash:string}>('SELECT id,email,role,locale,password_hash FROM users WHERE email=$1', [body.email.trim().toLowerCase()]);
     const user = result.rows[0];
     const valid = await verify(user?.password_hash ?? await dummyHash, body.password).catch(() => false);
@@ -96,7 +97,7 @@ export class AuthController {
     } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
     cookie(res,'dali_session',token,604800); return {ok:true};
   }
-  @Post('refresh') @HttpCode(200) @ApiCookieAuth()
+  @Post('refresh') @HttpCode(200) @ApiCookieAuth() @ApiHeader({name:'X-CSRF-Token',required:true}) @ApiOkResponse({schema:{type:'object',properties:{ok:{type:'boolean'}}}})
   async refresh(@Req() req: Request, @Res({passthrough:true}) res: Response): Promise<{ok:boolean}> {
     csrf(req); const token = cookies(req).dali_session;
     if (!token || !/^[a-f0-9]{64}$/.test(token)) throw unauthorized();
@@ -120,7 +121,7 @@ export class AuthController {
     if (replay || !next) { cookie(res,'dali_session','',0); throw unauthorized(); }
     cookie(res,'dali_session',next,604800); return {ok:true};
   }
-  @Post('logout') @HttpCode(200) @ApiCookieAuth()
+  @Post('logout') @HttpCode(200) @ApiCookieAuth() @ApiHeader({name:'X-CSRF-Token',required:true}) @ApiOkResponse({schema:{type:'object',properties:{ok:{type:'boolean'}}}})
   async logout(@Req() req:Request,@Res({passthrough:true}) res:Response):Promise<{ok:boolean}> {
     csrf(req); const token=cookies(req).dali_session;
     if (token && /^[a-f0-9]{64}$/.test(token)) {
@@ -133,8 +134,8 @@ export class AuthController {
     }
     cookie(res,'dali_session','',0); return {ok:true};
   }
-  @Get('me') @ApiCookieAuth() async me(@Req() req:Request):Promise<User> {return session(req);}
-  @Patch('me') @ApiCookieAuth()
+  @Get('me') @ApiCookieAuth() @ApiOkResponse({schema:{type:'object',properties:{id:{type:'string',format:'uuid'},email:{type:'string'},role:{type:'string'},locale:{type:'string',enum:['en','sk']}}}}) async me(@Req() req:Request):Promise<User> {return session(req);}
+  @Patch('me') @ApiCookieAuth() @ApiHeader({name:'X-CSRF-Token',required:true}) @ApiOkResponse({schema:{type:'object',properties:{id:{type:'string',format:'uuid'},email:{type:'string'},role:{type:'string'},locale:{type:'string',enum:['en','sk']}}}})
   @ApiBody({schema:{type:'object',required:['locale'],properties:{locale:{type:'string',enum:['en','sk']}}}})
   async update(@Req() req:Request,@Body() input:unknown):Promise<User> {
     csrf(req);const user=await session(req);const body=object(input,['locale']);
@@ -147,12 +148,12 @@ export class AuthController {
 @ApiTags('privacy') @ApiCookieAuth() @Controller('privacy')
 export class PrivacyController {
   @Get('consents') async list(@Req() req:Request):Promise<unknown> {await admin(req);return privacy.listConsents();}
-  @Put('consents/:scope') async consent(@Req() req:Request,@Param('scope') scope:string,@Body() input:unknown):Promise<{ok:boolean}> {
+  @Put('consents/:scope') @ApiHeader({name:'X-CSRF-Token',required:true}) @ApiBody({schema:{type:'object',required:['enabled'],properties:{enabled:{type:'boolean'}}}}) async consent(@Req() req:Request,@Param('scope') scope:string,@Body() input:unknown):Promise<{ok:boolean}> {
     csrf(req);const user=await admin(req);const body=object(input,['enabled']);if(typeof body.enabled!=='boolean') throw new HttpException('Invalid request',400);
     if(!['ai','monet','calendar','weather','retailers'].includes(scope)) throw new HttpException('Invalid request',400);
     await privacy.setConsent(scope,body.enabled,user.id); return {ok:true};
   }
-  @Put('credentials/:provider') async credential(@Req() req:Request,@Param('provider') provider:string,@Body() input:unknown):Promise<{ok:boolean}> {
+  @Put('credentials/:provider') @ApiHeader({name:'X-CSRF-Token',required:true}) @ApiBody({schema:{type:'object',required:['secret'],properties:{secret:{type:'string',format:'password'}}}}) async credential(@Req() req:Request,@Param('provider') provider:string,@Body() input:unknown):Promise<{ok:boolean}> {
     csrf(req);const user=await admin(req);const body=object(input,['secret']);if(typeof body.secret!=='string') throw new HttpException('Invalid request',400);
     if(!/^[a-z][a-z0-9_-]{0,63}$/.test(provider) || Buffer.byteLength(body.secret,'utf8') < 1 || Buffer.byteLength(body.secret,'utf8') > 4096) throw new HttpException('Invalid request',400);
     await privacy.setCredential(provider,body.secret,user.id); return {ok:true};
