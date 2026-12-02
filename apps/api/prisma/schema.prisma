@@ -15,6 +15,7 @@ model User {
   privacyConsents        PrivacyConsent[]
   integrationCredentials IntegrationCredential[]
   householdMember        HouseholdMember?
+  settings               UserSettings?
 
   @@map("users")
 }
@@ -71,6 +72,7 @@ model IntegrationCredential {
 model Household {
   id   Int    @id
   name String
+  settings HouseholdSettings?
 
   @@map("household")
 }
@@ -123,4 +125,30 @@ model HouseholdAttendanceGuest {
 
   @@id([date, meal, position])
   @@map("household_attendance_guests")
+}
+
+model HouseholdSettings {
+  householdId Int       @id @map("household_id")
+  household   Household @relation(fields: [householdId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  revision    Int       @default(0)
+  values      Json      @default("{}") @db.JsonB
+
+  @@map("household_settings")
+}
+
+model UserSettings {
+  userId   String @id @map("user_id") @db.Uuid
+  user     User   @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  revision Int    @default(0)
+  values   Json   @default("{}") @db.JsonB
+
+  @@map("user_settings")
+}
+
+model HouseholdOnboarding {
+  path     String @id
+  revision Int    @default(0)
+  steps    Json   @default("{}") @db.JsonB
+
+  @@map("household_onboarding")
 }
