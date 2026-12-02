@@ -13,9 +13,10 @@ const base = computed(() => messages[props.locale]);
 const ingredients = ref<Ingredient[]>([]); const variants = ref<Variant[]>([]); const products = ref<Product[]>([]);
 const locations = ref<Storage[]>([]); const balances = ref<Balance[]>([]); const events = ref<StockEvent[]>([]);
 const reservations = ref<Reservation[]>([]); const batches = ref<Batch[]>([]); const batchHistory = ref<BatchEvent[]>([]);
-const selectedBatch = ref(''); const busy = ref(false); const feedback = ref<'saved' | 'error' | 'conflict'>();
+const selectedBatch = ref(''); const busy = ref(false); const feedback = ref<'saved' | 'savedRefreshFailed' | 'error' | 'conflict'>();
 const kind = ref('opening'); const ingredientId = ref(''); const variantId = ref(''); const location = ref('');
 const unit = ref('g'); const quantity = ref(''); const confidence = ref<Confidence>('exact'); const reason = ref('');
+const stockUncertainty = ref('');
 const source = ref(''); const compensatesId = ref(''); const destination = ref('');
 const batchName = ref(''); const actualYield = ref(''); const batchUnit = ref('g'); const preparedAt = ref('');
 const consumeBy = ref(''); const batchSource = ref(''); const uncertainty = ref(''); const batchLocation = ref('');
@@ -29,8 +30,8 @@ const chosenIngredient = computed(() => ingredients.value.find(item => item.id =
 const matchingVariants = computed(() => variants.value.filter(item => item.ingredientId === ingredientId.value && item.mappingStatus === 'confirmed'));
 const currentBatch = computed(() => batches.value.find(item => item.id === selectedBatch.value));
 let pending: { signature: string; key: string } | undefined;
-function keyed(body: object): object {
-  const signature = JSON.stringify(body);
+function keyed(action: string, body: object): object {
+  const signature = JSON.stringify({ action, body });
   if (!pending || pending.signature !== signature) pending = { signature, key: crypto.randomUUID() };
   return { ...body, idempotencyKey: pending.key };
 }
@@ -47,44 +48,45 @@ async function load() {
     ]);
     balances.value = stock; events.value = history; reservations.value = holds; batches.value = prepared;
     locations.value = settings.household.kitchen.storage; ingredients.value = ingredientList; variants.value = variantList; products.value = productList;
-  } catch (error) { feedback.value = error instanceof RequestError && error.status === 409 ? 'conflict' : 'error'; }
+    return true;
+  } catch (error) { feedback.value = error instanceof RequestError && error.status === 409 ? 'conflict' : 'error'; return false; }
   finally { busy.value = false; }
 }
 async function mutate(action: () => Promise<unknown>) {
   busy.value = true; feedback.value = undefined;
-  try { await action(); pending = undefined; await load(); feedback.value = 'saved'; }
+  try { await action(); pending = undefined; const refreshed = await load(); feedback.value = refreshed ? 'saved' : 'savedRefreshFailed'; }
   catch (error) { feedback.value = error instanceof RequestError && error.status === 409 ? 'conflict' : 'error'; }
   finally { busy.value = false; }
 }
 function event() {
   const payload = { kind: kind.value, ingredientId: ingredientId.value, variantId: variantId.value || null, location: location.value,
-    unit: unit.value, quantity: decimal(quantity.value), confidence: confidence.value, reason: reason.value, source: source.value,
+    unit: unit.value, quantity: decimal(quantity.value), confidence: confidence.value, uncertainty: stockUncertainty.value, reason: reason.value, source: source.value,
     ...(compensatesId.value ? { compensatesId: compensatesId.value } : {}) };
-  void mutate(() => inventory.event(keyed(payload)));
+  void mutate(() => inventory.event(keyed('event', payload)));
 }
 function transfer() {
   const payload = { ingredientId: ingredientId.value, variantId: variantId.value || null, fromLocation: location.value,
     toLocation: destination.value, unit: unit.value, quantity: decimal(quantity.value), reason: reason.value };
-  void mutate(() => inventory.transfer(keyed(payload)));
+  void mutate(() => inventory.transfer(keyed('transfer', payload)));
 }
 function reserve() {
   const payload = { ingredientId: ingredientId.value, variantId: variantId.value || null, location: location.value,
     unit: unit.value, quantity: decimal(quantity.value), reason: reason.value };
-  void mutate(() => inventory.reserve(keyed(payload)));
+  void mutate(() => inventory.reserve(keyed('reserve', payload)));
 }
-function release(id: string) { const payload = { reason: reason.value }; void mutate(() => inventory.release(id, keyed(payload))); }
+function release(id: string) { const payload = { reason: reason.value }; void mutate(() => inventory.release(id, keyed(`release:${id}`, payload))); }
 function createBatch() {
   const storage = locations.value.find(entry => entry.name === batchLocation.value);
   const payload = { name: batchName.value, actualYield: decimal(actualYield.value), unit: batchUnit.value,
     preparedAt: new Date(preparedAt.value).toISOString(), source: batchSource.value, location: batchLocation.value,
     storageMethod: storage?.type ?? 'other', consumeBy: consumeBy.value ? new Date(consumeBy.value).toISOString() : null,
     confidence: batchConfidence.value, uncertainty: uncertainty.value };
-  void mutate(() => inventory.batch(keyed(payload)));
+  void mutate(() => inventory.batch(keyed('batch', payload)));
 }
 function operation() {
   const payload = { kind: batchAction.value, fromLocation: batchFrom.value, quantity: decimal(batchQuantity.value),
     reason: batchReason.value, ...(batchAction.value === 'transfer' ? { toLocation: batchTo.value } : {}) };
-  void mutate(() => inventory.operation(selectedBatch.value, keyed(payload)));
+  void mutate(() => inventory.operation(selectedBatch.value, keyed(`batch:${selectedBatch.value}`, payload)));
 }
 async function showHistory(id: string) {
   selectedBatch.value = id; batchHistory.value = []; batchFrom.value = '';
@@ -98,14 +100,14 @@ void load();
   <section id="inventory-panel" class="household-panel" aria-labelledby="inventory-title" :aria-busy="busy">
     <h2 id="inventory-title" tabindex="-1">{{ t.title }}</h2>
     <p v-if="busy" role="status">{{ base.loading }}</p>
-    <p v-if="feedback === 'saved'" role="status">{{ t.saved }}</p>
+    <p v-if="feedback === 'saved' || feedback === 'savedRefreshFailed'" role="status">{{ t[feedback] }}</p>
     <p v-else-if="feedback" class="error" role="alert">{{ t[feedback] }}</p>
-    <button v-if="feedback === 'error' || feedback === 'conflict'" type="button" @click="load">{{ t.retry }}</button>
+    <button v-if="feedback === 'error' || feedback === 'conflict' || feedback === 'savedRefreshFailed'" type="button" @click="load">{{ t.retry }}</button>
     <p v-if="!locations.length">{{ t.noStorage }}</p>
     <h3>{{ t.stock }}</h3>
     <p v-if="!balances.length">{{ t.noStock }}</p>
     <ul class="household-list"><li v-for="entry in balances" :key="`${entry.ingredientId}:${entry.variantId}:${entry.location}:${entry.unit}`">
-      <div><strong>{{ name(entry.ingredientId) }}</strong><span v-if="entry.variantId">{{ productName(entry.variantId) }}</span><span>{{ entry.location }} · {{ entry.quantity }} {{ entry.unit }} · {{ t.reserved }} {{ entry.reserved }} · {{ t.available }} {{ entry.available }}</span><span>{{ t.confidence }}: {{ t[entry.confidence] }}<template v-if="entry.confidence !== 'exact'"> · {{ t.lowConfidence }}</template></span></div>
+      <div><strong>{{ name(entry.ingredientId) }}</strong><span v-if="entry.variantId">{{ productName(entry.variantId) }}</span><span>{{ entry.location }} · {{ entry.quantity }} {{ entry.unit }} · {{ t.reserved }} {{ entry.reserved }} · {{ t.available }} {{ entry.available }}</span><span>{{ t.confidence }}: {{ t[entry.confidence] }}<template v-if="entry.confidence !== 'exact'"> · {{ t.lowConfidence }}</template><template v-if="entry.uncertainty?.length"> · {{ entry.uncertainty.join(', ') }}</template></span></div>
     </li></ul>
     <h3>{{ t.adjustment }}</h3>
     <form class="household-form" @submit.prevent="event">
@@ -117,6 +119,7 @@ void load();
         <label>{{ t.quantity }}<input v-model.trim="quantity" inputmode="decimal" pattern="-?[0-9]+([.,][0-9]{1,6})?" required aria-describedby="inventory-quantity-help"></label>
         <label>{{ t.unit }}<select v-model="unit"><option v-for="entry in units" :key="entry" :value="entry">{{ entry }}</option></select></label>
         <label>{{ t.confidence }}<select v-model="confidence"><option v-for="entry in ['exact','estimated','unknown'] as const" :key="entry" :value="entry">{{ t[entry] }}</option></select></label>
+        <label>{{ t.uncertainty }}<input v-model.trim="stockUncertainty" :required="confidence === 'estimated'" maxlength="500"></label>
         <label>{{ t.reason }}<input v-model.trim="reason" required maxlength="500"></label>
         <label>{{ t.source }}<input v-model.trim="source" maxlength="500"></label>
         <label v-if="kind === 'correction'">{{ t.id }}<select v-model="compensatesId"><option value="">{{ t.none }}</option><option v-for="entry in events" :key="entry.id" :value="entry.id">{{ entry.createdAt }} · {{ entry.kind }} · {{ entry.quantity }} {{ entry.unit }}</option></select></label>
@@ -129,7 +132,7 @@ void load();
     <h3>{{ t.reservations }}</h3><p v-if="!reservations.length">{{ t.noReservations }}</p>
     <ul class="household-list"><li v-for="entry in reservations" :key="entry.id"><span>{{ name(entry.ingredientId) }} · {{ entry.location }} · {{ entry.quantity }} {{ entry.unit }} · {{ entry.status }}</span><button type="button" :disabled="busy || !reason" @click="release(entry.id)">{{ t.release }}</button></li></ul>
     <h3>{{ t.history }}</h3><p v-if="!events.length">{{ t.noEvents }}</p>
-    <ul class="household-list"><li v-for="entry in events" :key="entry.id"><div><strong>{{ entry.kind }} · {{ name(entry.ingredientId) }}</strong><span>{{ entry.quantity }} {{ entry.unit }} · {{ entry.location }} · {{ entry.createdAt }}</span><span>{{ entry.reason }} · {{ entry.source }} <template v-if="entry.compensatesId">· {{ t.id }} {{ entry.compensatesId }}</template></span></div></li></ul>
+    <ul class="household-list"><li v-for="entry in events" :key="entry.id"><div><strong>{{ entry.kind }} · {{ name(entry.ingredientId) }}</strong><span>{{ entry.quantity }} {{ entry.unit }} · {{ entry.location }} · {{ entry.createdAt }}</span><span>{{ entry.reason }} · {{ entry.source }} · {{ t.confidence }}: {{ t[entry.confidence] }} {{ entry.uncertainty }} <template v-if="entry.compensatesId">· {{ t.id }} {{ entry.compensatesId }}</template></span></div></li></ul>
     <h3>{{ t.batch }}</h3><p>{{ t.guidance }}</p><p>{{ t.useBy }}</p>
     <p v-if="!batches.length">{{ t.noBatches }}</p>
     <ul class="household-list"><li v-for="entry in batches" :key="entry.id"><div><strong>{{ entry.name }}</strong><span>{{ t.preparedAt }}: {{ entry.preparedAt }} · {{ t.actualYield }}: {{ entry.actualYield }} {{ entry.unit }}</span><span>{{ t.safety }}: {{ entry.safety === 'within-window' ? t.withinWindow : t[entry.safety] }} · {{ t.confidence }}: {{ t[entry.confidence] }} {{ entry.uncertainty }}</span><span v-for="item in entry.locations" :key="item.location">{{ item.location }} · {{ method(item.storageMethod) }} · {{ item.quantity }} {{ entry.unit }} · {{ t.reserved }} {{ item.reserved }} · {{ t.available }} {{ item.available }}</span></div><button type="button" @click="showHistory(entry.id)">{{ t.viewHistory }}</button></li></ul>
@@ -143,7 +146,7 @@ void load();
       </div><button type="submit" :disabled="busy || !locations.length">{{ t.createBatch }}</button>
     </form>
     <template v-if="currentBatch"><h4>{{ t.batchHistory }} · {{ currentBatch.name }}</h4>
-      <ul class="household-list"><li v-for="entry in batchHistory" :key="entry.id">{{ entry.occurredAt }} · {{ entry.kind }} · {{ entry.quantity }} {{ currentBatch.unit }} · {{ entry.fromLocation }} <template v-if="entry.toLocation">→ {{ entry.toLocation }}</template> · {{ entry.reason }}</li></ul>
+      <ul class="household-list"><li v-for="entry in batchHistory" :key="entry.id">{{ entry.occurredAt }} · {{ entry.kind }} · {{ entry.quantity }} {{ currentBatch.unit }} · {{ entry.location }} · {{ method(entry.storageMethod) }} · {{ entry.reason }}</li></ul>
       <form class="household-form" @submit.prevent="operation"><h4>{{ t.operations }}</h4><div class="household-fields">
         <label>{{ t.action }}<select v-model="batchAction"><option v-for="entry in actions" :key="entry" :value="entry">{{ kinds[entry] }}</option></select></label>
         <label>{{ t.from }}<select v-model="batchFrom" required><option value="">{{ t.choose }}</option><option v-for="item in currentBatch.locations" :key="item.location" :value="item.location">{{ item.location }}</option></select></label>
