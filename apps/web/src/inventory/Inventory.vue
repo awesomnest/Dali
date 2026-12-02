@@ -33,7 +33,11 @@ const currentBatch = computed(() => batches.value.find(item => item.id === selec
 let pending: { signature: string; key: string } | undefined;
 function keyed(action: string, body: object): object {
   const signature = JSON.stringify({ action, body });
-  if (!pending || pending.signature !== signature) pending = { signature, key: crypto.randomUUID() };
+  if (!pending || pending.signature !== signature) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const key = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    pending = { signature, key };
+  }
   return { ...body, idempotencyKey: pending.key };
 }
 function decimal(value: string) { return value.trim().replace(',', '.'); }
