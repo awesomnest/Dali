@@ -19,7 +19,7 @@ Initial state: all implementation and tests pending. Update the row with PR, tes
 | HH-005 | [E1.2](milestones/M1_HOUSEHOLD.md) | In review | [Storage domain checks](../apps/api/test/settings-domain.test.mjs) cover qualitative capacity, cooking limits, and blocking bulk or freezing candidates for a full target freezer without adult approval. Recommendation generation and invocation of the guard remain for M4. |
 | CAT-001 | [E2.1](milestones/M2_FOOD_MANAGEMENT.md) | Planned | Pending |
 | CAT-002 | [E2.1](milestones/M2_FOOD_MANAGEMENT.md) | Planned | Pending |
-| CAT-003 | [E2.1](milestones/M2_FOOD_MANAGEMENT.md) | Planned | Pending |
+| CAT-003 | [E2.1](milestones/M2_FOOD_MANAGEMENT.md) | In review | [Quantity domain tests](../apps/api/test/quantity.test.mjs) cover exact mass and volume conversions, estimated egg and clove weights, household corrections, density, whole-chicken yield, incompatible units, fractional portions, explicit rounding, and nonlinear scaling metadata. Recipe scaling integration is scheduled for RCP-001. |
 | INV-001 | [E2.2](milestones/M2_FOOD_MANAGEMENT.md) | Planned | Pending |
 | INV-002 | [E2.2](milestones/M2_FOOD_MANAGEMENT.md) | Planned | Pending |
 | INV-003 | [E2.2](milestones/M2_FOOD_MANAGEMENT.md) | Planned | Pending |
