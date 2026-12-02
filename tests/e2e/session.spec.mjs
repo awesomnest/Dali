@@ -185,7 +185,7 @@ test('inventory stock and prepared batch persist through deployed API', async ({
   await page.getByRole('button', { name: 'Open inventory' }).click();
   await expect(panel.getByText(new RegExp(`${pantry}.*100\\.000000 g`))).toBeVisible();
   await expect(panel.getByText(batchName, { exact: true })).toBeVisible();
-  const row = panel.locator('li').filter({ has: panel.getByText(batchName, { exact: true }) });
+  const row = panel.getByText(batchName, { exact: true }).locator('xpath=ancestor::li[1]');
   await row.getByRole('button', { name: 'View history' }).click();
   const actionForm = panel.getByRole('heading', { name: 'Batch actions' }).locator('..');
   await actionForm.locator('select').nth(0).selectOption('transfer');
