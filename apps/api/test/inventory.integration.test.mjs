@@ -122,6 +122,7 @@ test('E2.1 upgrade, append-only stock, retries, reservations and prepared batche
     assert.equal((await user('/inventory/events','POST',{...opening,quantity:'900'})).status,409);
     assert.equal((await owner.query("SELECT count(*)::int AS n FROM audit_events WHERE action='inventory.event'")).rows[0].n,1);
     assert.equal((await user('/inventory/events','POST',{...opening,idempotencyKey:'bad-unit',unit:'l',quantity:'1'})).status,400);
+    assert.equal((await user('/inventory/events','POST',{...opening,idempotencyKey:'overflow',unit:'kg',quantity:'99999999999999'})).status,400);
     assert.equal((await user('/inventory/events','POST',{...opening,idempotencyKey:'missing-uncertainty',uncertainty:''})).status,400);
     assert.equal((await user('/catalogue/ingredients/'+item.ingredientId+'/merge','POST',{targetId:'d4110000-0000-4000-8000-000000000002'})).status,400);
     const storage = name => ({name,type:name==='Fridge'?'fridge':'freezer',capacity:'',fullness:'available',temperature:'',seasonalNotes:'',limitations:'',preferredCategories:[]});

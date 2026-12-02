@@ -99,6 +99,7 @@ function convert(value:string, from:string, to:string): string {
     const result=convertQuantity(input,from as Unit,to as Unit,{precision:6,rounding:'down'});
     const reverse=convertQuantity(result.value,to as Unit,from as Unit,{precision:6,rounding:'down'});
     if (BigInt(reverse.value.replace('.','')) !== BigInt(input.split('.')[0] + (input.split('.')[1] ?? '').padEnd(6,'0'))) throw new Error('inexact');
+    decimal(result.value);
     return negative ? `-${result.value}` : result.value;
   } catch { throw new BadRequestException('Unit conversion is incompatible or loses precision'); }
 }
