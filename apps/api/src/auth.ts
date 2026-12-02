@@ -15,9 +15,9 @@ const dummyHash = hash('not-a-real-user-password', { type: argon2id });
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 const random = () => randomBytes(32).toString('hex');
 const unauthorized = () => new HttpException('Unauthorized', 401);
-interface Request { headers: Record<string, string | string[] | undefined>; ip?: string; }
+export interface Request { headers: Record<string, string | string[] | undefined>; ip?: string; }
 interface Response { append(name: string, value: string): void; }
-interface User { id: string; email: string; role: string; locale: string }
+export interface User { id: string; email: string; role: string; locale: string }
 function cookies(req: Request): Record<string,string> {
   const result: Record<string,string> = {};
   const header = req.headers.cookie;
@@ -31,22 +31,22 @@ function cookies(req: Request): Record<string,string> {
 function cookie(res: Response, name: string, value: string, maxAge: number): void {
   res.append('Set-Cookie', `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${config.secureCookies ? '; Secure' : ''}`);
 }
-function csrf(req: Request): void {
+export function csrf(req: Request): void {
   const expected = cookies(req).dali_csrf;
   const actual = req.headers['x-csrf-token'];
   if (!expected || typeof actual !== 'string' || !/^[a-f0-9]{64}$/.test(expected) || !/^[a-f0-9]{64}$/.test(actual) || !timingSafeEqual(Buffer.from(expected), Buffer.from(actual))) throw new HttpException('CSRF validation failed', 403);
 }
-function object(body: unknown, fields: string[]): Record<string, unknown> {
+export function object(body: unknown, fields: string[]): Record<string, unknown> {
   if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some(k => !fields.includes(k))) throw new HttpException('Invalid request', 400);
   return body as Record<string, unknown>;
 }
-async function audit(client: pg.PoolClient, actor: string | null, action: string): Promise<void> {
+export async function audit(client: pg.PoolClient, actor: string | null, action: string): Promise<void> {
   await client.query('INSERT INTO audit_events (id, actor_id, action) VALUES ($1,$2,$3)', [randomUUID(), actor, action]);
 }
-async function session(req: Request): Promise<User> {
+export async function session(req: Request, db: pg.Pool | pg.PoolClient = pool): Promise<User> {
   const token = cookies(req).dali_session;
   if (!token || !/^[a-f0-9]{64}$/.test(token)) throw unauthorized();
-  const result = await pool.query<User>("SELECT u.id,u.email,u.role,u.locale FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.access_hash=$1 AND s.revoked_at IS NULL AND s.consumed_at IS NULL AND s.expires_at>now() AND s.access_expires_at>now() AND s.family_expires_at>now()", [digest(token)]);
+  const result = await db.query<User>("SELECT u.id,u.email,u.role,u.locale FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.access_hash=$1 AND s.revoked_at IS NULL AND s.consumed_at IS NULL AND s.expires_at>now() AND s.access_expires_at>now() AND s.family_expires_at>now()", [digest(token)]);
   if (!result.rowCount) throw unauthorized();
   return result.rows[0];
 }
@@ -128,8 +128,8 @@ export class AuthController {
     const token = random(); const refreshToken = random(); const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      // A local password reset must revoke this session or make the old hash unusable.
-      const current = await client.query('SELECT 1 FROM users WHERE id=$1 AND password_hash=$2 FOR SHARE', [user.id, user.password_hash]);
+      // A concurrent account edit must revoke this session or invalidate the verified account match.
+      const current = await client.query('SELECT 1 FROM users WHERE id=$1 AND password_hash=$2 AND email=$3 AND role=$4 FOR SHARE', [user.id, user.password_hash, user.email, user.role]);
       if (!current.rowCount) throw unauthorized();
       await client.query("INSERT INTO auth_sessions(id,family_id,user_id,token_hash,access_hash,access_expires_at,expires_at,family_expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '15 minutes',now()+interval '7 days',now()+interval '30 days')", [randomUUID(),randomUUID(),user.id,digest(refreshToken),digest(token)]);
       await audit(client,user.id,'auth.login'); await client.query('COMMIT');
