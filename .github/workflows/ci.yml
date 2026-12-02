@@ -37,6 +37,7 @@ jobs:
       - run: npm ci
       - run: npm run check:evidence -- "${{ github.event.pull_request.base.sha }}"
         if: github.event_name == 'pull_request'
+      - run: python3 -B -m unittest discover -s deploy/truenas
       - run: npm run lint
       - run: npm run build
       - run: npm test
@@ -46,3 +47,11 @@ jobs:
       - run: npm run security:audit
       - run: npx playwright install --with-deps chromium
       - run: npm run test:deployment
+
+  publish-dev:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'awesomnest/Dali'
+    needs: checks
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/dev-release.yml
