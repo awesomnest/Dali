@@ -1,0 +1,15 @@
+:root { font-family: system-ui, sans-serif; color: #23332c; background: #f5f5ee; font-synthesis: none; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.shell { max-width: 72rem; margin: auto; padding: 1.5rem clamp(1.25rem, 5vw, 4rem); }
+header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.brand { color: inherit; font-size: 1.6rem; font-weight: 800; letter-spacing: -.05em; text-decoration: none; }
+.brand span { color: #588064; }
+.language { display: flex; align-items: center; gap: .5rem; font-size: .875rem; }
+select { font: inherit; color: inherit; background: transparent; padding: .5rem; border: 1px solid #718678; border-radius: .3rem; }
+main { max-width: 47rem; padding: clamp(5rem, 16vh, 10rem) 0; }
+.eyebrow { color: #496d54; font-size: .8rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+h1 { font-size: clamp(2.4rem, 6vw, 4.5rem); letter-spacing: -.05em; line-height: 1.08; margin: 1rem 0 1.5rem; }
+.description { max-width: 39rem; font-size: 1.15rem; line-height: 1.65; }
+:focus-visible { outline: 3px solid #3b7250; outline-offset: 3px; }
+@media (prefers-color-scheme: dark) { :root { background: #17241d; color: #eff5ed; } .eyebrow { color: #a4cbb0; } .brand span { color: #a4cbb0; } select { background: #17241d; } }
