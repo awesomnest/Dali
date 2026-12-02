@@ -47,7 +47,7 @@ async function audit(client: pg.PoolClient, actor: string | null, action: string
 async function session(req: Request): Promise<User> {
   const token = cookies(req).dali_session;
   if (!token || !/^[a-f0-9]{64}$/.test(token)) throw unauthorized();
-  const result = await pool.query<User>('SELECT u.id,u.email,u.role,u.locale FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.consumed_at IS NULL AND s.expires_at>now()', [digest(token)]);
+  const result = await pool.query<User>("SELECT u.id,u.email,u.role,u.locale FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.consumed_at IS NULL AND s.expires_at>now() AND s.created_at > now()-interval '15 minutes'", [digest(token)]);
   if (!result.rowCount) throw unauthorized();
   return result.rows[0];
 }
@@ -62,7 +62,7 @@ async function limit(req: Request, email: string): Promise<void> {
   try {
     await redis.connect();
     // Use a hash to avoid retaining IP addresses in Redis keys.
-    const keys = [`dali:login:ip:${digest(req.ip ?? 'unknown')}`, `dali:login:account:${digest(email)}`];
+    const keys = [`dali:login:ip:${digest(req.ip ?? 'unknown')}`, `dali:login:pair:${digest((req.ip ?? 'unknown') + ':' + email)}`];
     const counts = await redis.eval("local a=redis.call('INCR',KEYS[1]); if a==1 then redis.call('EXPIRE',KEYS[1],60) end; local b=redis.call('INCR',KEYS[2]); if b==1 then redis.call('EXPIRE',KEYS[2],60) end; return {a,b}", { keys, arguments:[] }) as number[];
     if (Number(counts[0]) > 100 || Number(counts[1]) > 10) throw new HttpException('Too many requests', 429);
   } catch (e) {
@@ -92,10 +92,10 @@ export class AuthController {
     const token = random(); const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query("INSERT INTO auth_sessions(id,family_id,user_id,token_hash,expires_at) VALUES($1,$2,$3,$4,now()+interval '7 days')", [randomUUID(),randomUUID(),user.id,digest(token)]);
+      await client.query("INSERT INTO auth_sessions(id,family_id,user_id,token_hash,expires_at) VALUES($1,$2,$3,$4,now()+interval '15 minutes')", [randomUUID(),randomUUID(),user.id,digest(token)]);
       await audit(client,user.id,'auth.login'); await client.query('COMMIT');
     } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
-    cookie(res,'dali_session',token,604800); return {ok:true};
+    cookie(res,'dali_session',token,900); return {ok:true};
   }
   @Post('refresh') @HttpCode(200) @ApiCookieAuth() @ApiHeader({name:'X-CSRF-Token',required:true}) @ApiOkResponse({schema:{type:'object',properties:{ok:{type:'boolean'}}}})
   async refresh(@Req() req: Request, @Res({passthrough:true}) res: Response): Promise<{ok:boolean}> {
@@ -104,7 +104,7 @@ export class AuthController {
     const client = await pool.connect(); let next: string | undefined; let replay = false;
     try {
       await client.query('BEGIN');
-      const found = await client.query<{family_id:string;user_id:string;consumed_at:Date|null;revoked_at:Date|null;expired:boolean}>("SELECT family_id,user_id,consumed_at,revoked_at,expires_at<=now() AS expired FROM auth_sessions WHERE token_hash=$1 FOR UPDATE",[digest(token)]);
+      const found = await client.query<{family_id:string;user_id:string;consumed_at:Date|null;revoked_at:Date|null;expired:boolean}>("SELECT family_id,user_id,consumed_at,revoked_at,(expires_at<=now() OR created_at<=now()-interval '15 minutes') AS expired FROM auth_sessions WHERE token_hash=$1 FOR UPDATE",[digest(token)]);
       const current = found.rows[0];
       if (!current || current.revoked_at || current.expired) { await client.query('ROLLBACK'); throw unauthorized(); }
       if (current.consumed_at) {
@@ -113,13 +113,13 @@ export class AuthController {
       } else {
         next = random();
         await client.query('UPDATE auth_sessions SET consumed_at=now() WHERE token_hash=$1',[digest(token)]);
-        await client.query("INSERT INTO auth_sessions(id,family_id,user_id,token_hash,expires_at) VALUES($1,$2,$3,$4,now()+interval '7 days')",[randomUUID(),current.family_id,current.user_id,digest(next)]);
+        await client.query("INSERT INTO auth_sessions(id,family_id,user_id,token_hash,expires_at) VALUES($1,$2,$3,$4,now()+interval '15 minutes')",[randomUUID(),current.family_id,current.user_id,digest(next)]);
         await audit(client,current.user_id,'auth.refresh');
       }
       await client.query('COMMIT');
     } catch(e) { await client.query('ROLLBACK'); throw e; } finally {client.release();}
     if (replay || !next) { cookie(res,'dali_session','',0); throw unauthorized(); }
-    cookie(res,'dali_session',next,604800); return {ok:true};
+    cookie(res,'dali_session',next,900); return {ok:true};
   }
   @Post('logout') @HttpCode(200) @ApiCookieAuth() @ApiHeader({name:'X-CSRF-Token',required:true}) @ApiOkResponse({schema:{type:'object',properties:{ok:{type:'boolean'}}}})
   async logout(@Req() req:Request,@Res({passthrough:true}) res:Response):Promise<{ok:boolean}> {

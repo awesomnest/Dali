@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import pg from 'pg';
 import { hash, argon2id } from 'argon2';
 
@@ -38,6 +38,13 @@ test('authentication, CSRF, role checks, rotation replay and audit atomicity', {
     assert.match(tokenResponse.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);
     assert.equal((await request('/auth/login','POST',{email:'admin@example.invalid',password},false)).status,403);
     assert.equal((await request('/auth/login','POST',{email:'admin@example.invalid',password:'incorrect'})).status,401);
+    const initialLogin = await request('/auth/login','POST',{email:'admin@example.invalid',password});
+    assert.equal(initialLogin.status,200);
+    assert.match(initialLogin.headers.get('set-cookie'), /Max-Age=900/);
+    const tokenHash = createHash('sha256').update(jar.dali_session).digest('hex');
+    await owner.query("UPDATE auth_sessions SET created_at=now()-interval '16 minutes' WHERE token_hash=$1", [tokenHash]);
+    assert.equal((await request('/auth/me')).status,401);
+    assert.equal((await request('/auth/refresh','POST')).status,401);
     assert.equal((await request('/auth/login','POST',{email:'admin@example.invalid',password})).status,200);
     assert.equal((await (await request('/auth/me')).json()).role,'ADMIN');
     assert.equal((await request('/auth/me','PATCH',{locale:'sk'})).status,200);

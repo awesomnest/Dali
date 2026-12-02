@@ -69,6 +69,7 @@ class AppModule {}
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
+  if (config.trustProxy) app.getHttpAdapter().getInstance().set('trust proxy', 1);
   app.enableShutdownHooks();
   app.useGlobalFilters(new RedactedExceptionFilter());
   app.use((_req: unknown, res: {setHeader(name: string, value: string): void}, next: () => void) => { res.setHeader('Cache-Control', 'no-store'); next(); });

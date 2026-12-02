@@ -20,3 +20,9 @@ test('validates the listening port', () => {
     assert.throws(() => loadConfig({ ...valid, API_PORT: port }), /API_PORT/);
   }
 });
+
+test('trusts a proxy only when explicitly enabled', () => {
+  assert.equal(loadConfig(valid).trustProxy, false);
+  assert.equal(loadConfig({ ...valid, TRUST_PROXY: 'true' }).trustProxy, true);
+  assert.throws(() => loadConfig({ ...valid, TRUST_PROXY: '1' }), /TRUST_PROXY/);
+});
