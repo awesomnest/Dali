@@ -152,3 +152,36 @@ model HouseholdOnboarding {
 
   @@map("household_onboarding")
 }
+
+model CatalogueIngredient {
+  id String @id @db.Uuid
+  data Json @db.JsonB
+  mergedInto String? @map("merged_into") @db.Uuid
+  merged CatalogueIngredient? @relation("IngredientMerge", fields: [mergedInto], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sources CatalogueIngredient[] @relation("IngredientMerge")
+  variants CatalogueVariant[]
+  candidates CatalogueCandidate[]
+  @@map("catalogue_ingredients")
+}
+model CatalogueProduct {
+  id String @id @db.Uuid
+  data Json @db.JsonB
+  variants CatalogueVariant[]
+  @@map("catalogue_products")
+}
+model CatalogueVariant {
+  id String @id @db.Uuid
+  data Json @db.JsonB
+  productId String @map("product_id") @db.Uuid
+  ingredientId String? @map("ingredient_id") @db.Uuid
+  product CatalogueProduct @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ingredient CatalogueIngredient? @relation(fields: [ingredientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@map("catalogue_variants")
+}
+model CatalogueCandidate {
+  id String @id @db.Uuid
+  data Json @db.JsonB
+  ingredientId String? @map("ingredient_id") @db.Uuid
+  ingredient CatalogueIngredient? @relation(fields: [ingredientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@map("catalogue_candidates")
+}
