@@ -1,6 +1,6 @@
 # M2 maintainer review
 
-**Decision: pending.** The maintainer review is the gate before M3. E2.1 and E2.2 were merged in [PR #8](https://github.com/awesomnest/Dali/pull/8) and [PR #9](https://github.com/awesomnest/Dali/pull/9); E2.3 remains a topic branch for review. M1 was approved by the maintainer; see [M1 review](M1_REVIEW.md). Requirement-specific evidence is linked in [traceability](../TRACEABILITY.md).
+**Decision: approved by the maintainer in the coordinator conversation on 2 December 2026.** The review and evidence below remain the M2 record. E2.1 and E2.2 were merged in [PR #8](https://github.com/awesomnest/Dali/pull/8) and [PR #9](https://github.com/awesomnest/Dali/pull/9); E2.3 merged in [PR #10](https://github.com/awesomnest/Dali/pull/10). M1 was approved by the maintainer; see [M1 review](M1_REVIEW.md). Requirement-specific evidence is linked in [traceability](../TRACEABILITY.md).
 
 | Requirement | Evidence and remaining review |
 |---|---|
@@ -21,4 +21,4 @@ Apply migrations in order with the deployment's migration command before startin
 
 ## Verification
 
-On Node 26, lint, build, 23 API and four web unit tests, seven PostgreSQL/Redis integration suites, and the dependency audit passed. The staged migration fixture retained an existing M1 member through all M2 migrations. Compose deployment passed all 15 Chromium tests, including a real recipe create, scale, preference and reload flow. The TrueNAS-format stack passed all 15 Chromium tests both before and after container recreation; the isolated smoke fixture clears synthetic login rate-limit counters between runs. The initial deployment run failed because it used stale images and missing general request-body parser wiring; the corrected build passed. Review these results and the remaining criteria above along with PR checks before approving this gate. No M3 work is authorized by this review alone.
+On Node 26, lint, build, 23 API and four web unit tests, seven PostgreSQL/Redis integration suites, and the dependency audit passed. The staged migration fixture retained an existing M1 member through all M2 migrations. Compose deployment passed all 15 Chromium tests, including a real recipe create, scale, preference and reload flow. The TrueNAS-format stack passed all 15 Chromium tests both before and after container recreation; the isolated smoke fixture clears synthetic login rate-limit counters between runs. The initial deployment run failed because it used stale images and missing general request-body parser wiring; the corrected build passed. Review these results and the remaining criteria above along with PR checks before approving this gate. The maintainer approved M2 in the coordinator conversation; M3 may proceed subject to its own contract gate.
