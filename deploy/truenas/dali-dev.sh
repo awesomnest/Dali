@@ -11,12 +11,13 @@ init() {
   runtime=$(openssl rand -hex 32)
   redis=$(openssl rand -hex 32)
   encryption=$(openssl rand -base64 32)
+  claim=$(openssl rand -hex 16)
   mkdir "$config" || fail "Use a new config directory, or keep your existing env files."
   printf 'POSTGRES_USER=postgres\nPOSTGRES_DB=dali\nPOSTGRES_PASSWORD=%s\nDALI_MIGRATOR_PASSWORD=%s\nDALI_RUNTIME_PASSWORD=%s\n' \
     "$postgres" "$migrator" "$runtime" > "$config/db.env"
   printf 'DATABASE_URL=postgresql://dali_migrator:%s@db:5432/dali\n' "$migrator" > "$config/migrate.env"
-  printf 'DATABASE_URL=postgresql://dali_runtime:%s@db:5432/dali\nREDIS_URL=redis://:%s@redis:6379\nPRIVACY_ENCRYPTION_KEY=%s\n' \
-    "$runtime" "$redis" "$encryption" > "$config/api.env"
+  printf 'DATABASE_URL=postgresql://dali_runtime:%s@db:5432/dali\nREDIS_URL=redis://:%s@redis:6379\nPRIVACY_ENCRYPTION_KEY=%s\nDALI_CLAIM_CODE=%s\n' \
+    "$runtime" "$redis" "$encryption" "$claim" > "$config/api.env"
   printf 'REDIS_PASSWORD=%s\n' "$redis" > "$config/redis.env"
 }
 

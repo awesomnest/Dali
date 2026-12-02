@@ -4,6 +4,7 @@ try {
   await client.connect();
   await client.query('BEGIN');
   await client.query('GRANT SELECT ON TABLE users TO dali_runtime');
+  await client.query('GRANT EXECUTE ON FUNCTION public.dali_claim_admin(uuid, text, text, text) TO dali_runtime');
   await client.query('GRANT UPDATE (locale) ON TABLE users TO dali_runtime');
   await client.query('GRANT SELECT, INSERT ON TABLE auth_sessions TO dali_runtime');
   await client.query('GRANT UPDATE (consumed_at, revoked_at) ON TABLE auth_sessions TO dali_runtime');

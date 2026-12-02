@@ -1,5 +1,7 @@
 import type { Locale } from './i18n';
 
+export type ClaimState = 'claimable' | 'unconfigured' | 'claimed';
+
 export interface User { id: string; email: string; role: string; locale: Locale }
 class RequestError extends Error {
   readonly status: number;
@@ -37,6 +39,9 @@ async function authenticated<T>(action: () => Promise<T>): Promise<T> {
   }
 }
 export const auth = {
+  claimStatus: () => json<{state: ClaimState}>('claim'),
+  claim: (code: string, email: string, password: string, locale: Locale) =>
+    unsafe<unknown>('claim', 'POST', { code, email, password, locale }),
   me: () => authenticated(() => json<User>('me')),
   login: (email: string, password: string) => unsafe<unknown>('login', 'POST', { email, password }),
   logout: () => unsafe<unknown>('logout', 'POST'),

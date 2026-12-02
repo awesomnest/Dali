@@ -6,6 +6,7 @@ export interface Config {
   trustProxy: boolean;
   serveWeb: boolean;
   secureCookies: boolean;
+  claimCode?: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -19,6 +20,10 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   }
   if (env.COOKIE_SECURE === 'false' && env.NODE_ENV === 'production' && env.DALI_SERVE_WEB !== 'true') {
     throw new Error('Production API cookies require Secure outside the direct web deployment');
+  }
+  const claimCode = env.DALI_CLAIM_CODE || undefined;
+  if (claimCode && !/^[0-9a-f]{32}$/.test(claimCode)) {
+    throw new Error('DALI_CLAIM_CODE must be 32 lowercase hexadecimal characters');
   }
   const port = Number(env.API_PORT ?? '3000');
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -48,5 +53,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     trustProxy: env.TRUST_PROXY === 'true',
     serveWeb: env.DALI_SERVE_WEB === 'true',
     secureCookies: env.COOKIE_SECURE !== 'false',
+    claimCode,
   };
 }
