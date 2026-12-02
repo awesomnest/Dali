@@ -23,3 +23,36 @@ button:disabled { cursor: wait; opacity: .7; }
 .error { border-inline-start: .25rem solid #b8483c; padding-inline-start: .75rem; }
 :focus-visible { outline: 3px solid #6aa67e; outline-offset: 3px; }
 @media (max-width: 32rem) { header { flex-direction: column; } .preferences { justify-content: flex-start; } }
+
+.session-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
+.session-summary p { margin: 0; overflow-wrap: anywhere; }
+.household-main { max-width: 58rem; padding-top: clamp(2.5rem, 7vh, 5rem); }
+.household-workspace { margin: 2rem 0; }
+.household-nav { display: flex; flex-wrap: wrap; column-gap: 1.25rem; row-gap: .5rem; }
+.household-nav a { color: inherit; padding-block: .5rem; text-underline-offset: .2em; }
+.household-panel { border-block-start: 1px solid currentColor; margin-top: 1.6rem; padding-block: 1.5rem .3rem; }
+.household-panel h2, .household-panel h3 { margin: 0; }
+.panel-heading, .household-list li { display: flex; justify-content: space-between; gap: .75rem; align-items: center; flex-wrap: wrap; }
+.household-list { list-style: none; margin-block: 1rem 0; padding: 0; }
+.household-list li { border-block-end: 1px solid currentColor; padding-block: .75rem; }
+.household-list li:last-child { border-block-end: 0; }
+.household-list li div { display: grid; gap: .25rem; min-width: 0; overflow-wrap: anywhere; }
+.household-form { max-width: none; margin-top: 1.25rem; gap: 1rem; }
+.household-form label:not(.household-check) { display: grid; align-content: start; gap: .35rem; min-width: 0; }
+.household-form label:not(:first-child), .household-form button { margin: 0; }
+.household-form label > input:not([type="checkbox"]), .household-form label > select, .household-form textarea { width: 100%; max-width: 100%; }
+.household-form textarea { font: inherit; color: inherit; background: transparent; padding: .65rem; border: 1px solid currentColor; border-radius: .3rem; resize: vertical; }
+.household-form > label { max-width: 28rem; }
+.household-form > button { justify-self: start; }
+.household-form fieldset { border: 1px solid currentColor; border-radius: .4rem; margin: 0; min-width: 0; }
+.household-form legend { font-weight: 600; padding-inline: .35rem; }
+.household-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .8rem 1rem; }
+.household-check { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
+.household-check input { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; margin: 0; }
+.household-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.household-primary { background: #315a42; border-color: #315a42; color: #fff; }
+.field-help { font-size: .9rem; margin: 0; }
+.guest-row { margin-block: .5rem 1rem; }
+.guest-row button { align-self: end; justify-self: start; }
+.attendance-summary { display: flex; flex-wrap: wrap; gap: .75rem 2rem; margin: 0; }
+.attendance-summary dd { margin: .25rem 0 0; font-size: 1.4rem; font-weight: 700; }

@@ -14,6 +14,7 @@ model User {
   auditEvents            AuditEvent[]
   privacyConsents        PrivacyConsent[]
   integrationCredentials IntegrationCredential[]
+  householdMember        HouseholdMember?
 
   @@map("users")
 }
@@ -65,4 +66,61 @@ model IntegrationCredential {
   updater    User     @relation(fields: [updatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@map("integration_credentials")
+}
+
+model Household {
+  id   Int    @id
+  name String
+
+  @@map("household")
+}
+
+model HouseholdMember {
+  id                 String   @id @db.Uuid
+  name               String
+  ageGroup           String   @map("age_group")
+  portionEquivalent  Decimal  @map("portion_equivalent") @db.Decimal(6, 2)
+  mealParticipation  String[] @map("meal_participation")
+  dietaryConstraints String[] @map("dietary_constraints")
+  dietaryPreferences String[] @map("dietary_preferences")
+  accountId          String?  @unique @map("account_id") @db.Uuid
+  account            User?    @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  attendance HouseholdAttendanceMember[]
+
+  @@map("household_members")
+}
+
+model HouseholdAttendance {
+  date DateTime @db.Date
+  meal String
+
+  members HouseholdAttendanceMember[]
+  guests  HouseholdAttendanceGuest[]
+
+  @@id([date, meal])
+  @@map("household_attendance")
+}
+
+model HouseholdAttendanceMember {
+  date     DateTime            @db.Date
+  meal     String
+  memberId String              @map("member_id") @db.Uuid
+  member   HouseholdMember     @relation(fields: [memberId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  slot     HouseholdAttendance @relation(fields: [date, meal], references: [date, meal], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([date, meal, memberId])
+  @@map("household_attendance_members")
+}
+
+model HouseholdAttendanceGuest {
+  date              DateTime            @db.Date
+  meal              String
+  position          Int
+  name              String
+  portionEquivalent Decimal             @map("portion_equivalent") @db.Decimal(6, 2)
+  slot              HouseholdAttendance @relation(fields: [date, meal], references: [date, meal], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([date, meal, position])
+  @@map("household_attendance_guests")
 }
