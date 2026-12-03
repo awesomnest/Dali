@@ -5,7 +5,7 @@ await admin.connect();
 try {
   await admin.query("CREATE ROLE dali_migrator LOGIN PASSWORD 'synthetic_migrator'");
   await admin.query("CREATE ROLE dali_runtime LOGIN PASSWORD 'synthetic_runtime'");
-  for (const db of ['dali_bootstrap_test', 'dali_security_test', 'dali_household_test', 'dali_settings_test', 'dali_catalogue_test', 'dali_inventory_test', 'dali_recipe_test', 'dali_monet_test', 'dali_monet_bind_test', 'dali_monet_catalogue_test']) {
+  for (const db of ['dali_bootstrap_test', 'dali_security_test', 'dali_household_test', 'dali_settings_test', 'dali_catalogue_test', 'dali_inventory_test', 'dali_recipe_test', 'dali_monet_test', 'dali_monet_bind_test', 'dali_monet_catalogue_test', 'dali_monet_upgrade_test']) {
     await admin.query(`CREATE DATABASE ${db} OWNER dali_migrator`);
   }
 } finally { await admin.end(); }

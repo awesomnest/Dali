@@ -47,3 +47,7 @@ export DATABASE_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}
 npm run migrate --workspace @dali/api
 node deploy/postgres/grant-runtime.mjs
 MONET_CATALOGUE_TEST_URL="$DATABASE_URL" REDIS_URL="$CI_REDIS_URL" PRIVACY_ENCRYPTION_KEY=BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc= node --test apps/api/test/monet-catalogue.integration.test.mjs
+
+MONET_UPGRADE_OWNER_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_monet_upgrade_test" \
+MONET_UPGRADE_RUNTIME_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_monet_upgrade_test" \
+node --test apps/api/test/monet-upgrade.integration.test.mjs
