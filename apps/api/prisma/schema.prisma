@@ -163,6 +163,7 @@ model HouseholdOnboarding {
 }
 
 model CatalogueIngredient {
+  monetPurchases MonetPurchaseReview[]
   recipeIngredients RecipeVersionIngredient[]
   id String @id @db.Uuid
   data Json @db.JsonB
@@ -182,6 +183,7 @@ model CatalogueProduct {
   @@map("catalogue_products")
 }
 model CatalogueVariant {
+  monetPurchases MonetPurchaseReview[]
   id String @id @db.Uuid
   data Json @db.JsonB
   productId String @map("product_id") @db.Uuid
@@ -210,6 +212,7 @@ model InventoryCommand {
   @@map("inventory_commands")
 }
 model InventoryEvent {
+  monetPurchases MonetPurchaseReview[]
   id String @id @db.Uuid
   actor User @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   ingredient CatalogueIngredient @relation(fields: [ingredientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -343,4 +346,28 @@ model RecipeImportReview {
   recipe Recipe? @relation(fields: [recipeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   actor User @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   @@map("recipe_import_reviews")
+}
+
+model MonetSyncCursor {
+  feed String @id
+  cursor String
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  @@map("monet_sync_cursors")
+}
+model MonetPurchaseReview {
+  ingredient CatalogueIngredient? @relation(fields: [appliedIngredientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  variant CatalogueVariant? @relation(fields: [appliedVariantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  event InventoryEvent? @relation(fields: [lastEventId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  lineId String @id @map("line_id") @db.Uuid
+  lineVersion Int @map("line_version")
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(6)
+  data Json @db.JsonB
+  appliedVersion Int? @map("applied_version")
+  appliedIngredientId String? @map("applied_ingredient_id") @db.Uuid
+  appliedVariantId String? @map("applied_variant_id") @db.Uuid
+  appliedLocation String? @map("applied_location")
+  appliedUnit String? @map("applied_unit")
+  appliedQuantity Decimal? @map("applied_quantity") @db.Decimal(20,6)
+  lastEventId String? @map("last_event_id") @db.Uuid
+  @@map("monet_purchase_reviews")
 }
