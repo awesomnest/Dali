@@ -3,6 +3,8 @@ import { ApiBody, ApiCookieAuth, ApiHeader, ApiOkResponse, ApiOperation, ApiQuer
 import { session, csrf, object, type Request } from './auth.js';
 
 import { PINNED_MONET_REVISION, monetOrigin } from './monet-policy.js';
+import { householdWrite } from './household/service.js';
+import { restartFeeds } from './monet/recovery.js';
 import { getMonetConnection, saveMonetConnection, monetRequest, getFoodPage } from './monet-client.js';
 import { unavailablePriceAssessment } from './monet-price.js';
 import { readOffers, readPrices } from './monet/live-prices.js';
@@ -16,6 +18,15 @@ const status = {
 
 @ApiTags('monet') @ApiCookieAuth() @Controller('monet')
 export class MonetController {
+  @Post('rebootstrap') @ApiHeader({name:'X-CSRF-Token',required:true})
+  @ApiOperation({summary:'Restart MONET feeds while preserving inventory and flagging old records'})
+  @ApiBody({schema:{type:'object',additionalProperties:false,required:['confirmed'],properties:{confirmed:{type:'boolean',enum:[true]}}}})
+  async rebootstrap(@Req() req:Request,@Body() input:unknown) {
+    csrf(req);const user=await session(req);if(user.role!=='ADMIN')throw new ForbiddenException();
+    const body=object(input,['confirmed']);if(body.confirmed!==true)throw new HttpException('Confirmation required',400);
+    return householdWrite(req,'manage','monet.rebootstrap',db=>restartFeeds(db));
+  }
+
   @Put('connection') @ApiHeader({name:'X-CSRF-Token',required:true}) @ApiBody({schema:{type:'object',required:['origin','secret','approveLocal'],properties:{origin:{type:'string',format:'uri'},secret:{type:'string',format:'password',writeOnly:true},approveLocal:{type:'boolean'}}}})
   async connect(@Req() req:Request,@Body() input:unknown) {
     csrf(req);const user=await session(req);if(user.role!=='ADMIN')throw new ForbiddenException();const body=object(input,['origin','secret','approveLocal']);

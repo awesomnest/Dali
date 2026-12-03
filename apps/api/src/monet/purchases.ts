@@ -36,23 +36,25 @@ export async function processPurchasePage(db:Db,input:unknown,expectedCursor:str
     if (existing.rowCount && existing.rows[0].line_version===item.lineVersion) {
       const same=await db.query<{same:boolean}>('SELECT $1::jsonb=$2::jsonb AS same',[JSON.stringify(existing.rows[0].data),JSON.stringify(item)]);
       if (!same.rows[0].same) throw new ConflictException('Purchase version reused with different content');
+      await db.query('UPDATE monet_purchase_reviews SET recovery_pending=false WHERE line_id=$1',[item.lineId]);
       continue;
     }
-    await db.query(`INSERT INTO monet_purchase_reviews(line_id,line_version,updated_at,data) VALUES($1,$2,$3,$4) ON CONFLICT(line_id) DO UPDATE SET line_version=EXCLUDED.line_version,updated_at=EXCLUDED.updated_at,data=EXCLUDED.data`,[item.lineId,item.lineVersion,item.updatedAt,JSON.stringify(item)]);
+    await db.query(`INSERT INTO monet_purchase_reviews(line_id,line_version,updated_at,data) VALUES($1,$2,$3,$4) ON CONFLICT(line_id) DO UPDATE SET line_version=EXCLUDED.line_version,updated_at=EXCLUDED.updated_at,data=EXCLUDED.data,recovery_pending=false`,[item.lineId,item.lineVersion,item.updatedAt,JSON.stringify(item)]);
   }
   await db.query("INSERT INTO monet_sync_cursors(feed,cursor) VALUES('purchases',$1) ON CONFLICT(feed) DO UPDATE SET cursor=EXCLUDED.cursor,updated_at=now()",[page.nextCursor]);
   return {count:page.items.length,hasMore:page.hasMore};
 }
 export async function purchaseReviews() {
-  return (await pool.query(`SELECT line_id AS "lineId",line_version AS version,data->>'productId' AS "productId",data->>'variantId' AS "variantId",data->>'quantity' AS quantity,data->>'unit' AS unit,data->>'purchaseDate' AS "purchaseDate",data->>'merchantLabel' AS "merchantLabel",data->>'deleted' AS deleted,(SELECT c.ingredient_id FROM monet_catalogue_products c WHERE c.product_id=(r.data->>'productId')::uuid AND c.data->>'deleted'='false') AS "suggestedIngredientId",CASE WHEN applied_version IS NULL THEN 'unmapped' WHEN data->>'deleted'='true' THEN 'deleted' ELSE 'corrected' END AS reason FROM monet_purchase_reviews r WHERE applied_version IS DISTINCT FROM line_version AND NOT (applied_version IS NULL AND data->>'deleted'='true') ORDER BY updated_at,line_id`)).rows;
+  return (await pool.query(`SELECT line_id AS "lineId",line_version AS version,data->>'productId' AS "productId",data->>'variantId' AS "variantId",data->>'quantity' AS quantity,data->>'unit' AS unit,data->>'purchaseDate' AS "purchaseDate",data->>'merchantLabel' AS "merchantLabel",data->>'deleted' AS deleted,(SELECT c.ingredient_id FROM monet_catalogue_products c WHERE c.product_id=(r.data->>'productId')::uuid AND c.data->>'deleted'='false' AND NOT c.recovery_pending) AS "suggestedIngredientId",recovery_pending AS "recoveryPending",CASE WHEN recovery_pending THEN 'recovery-unverified' WHEN applied_version IS NULL THEN 'unmapped' WHEN data->>'deleted'='true' THEN 'deleted' ELSE 'corrected' END AS reason FROM monet_purchase_reviews r WHERE (recovery_pending OR applied_version IS DISTINCT FROM line_version) AND NOT (NOT recovery_pending AND applied_version IS NULL AND data->>'deleted'='true') ORDER BY updated_at,line_id`)).rows;
 }
 export async function confirmPurchase(db:Db,actor:User,lineId:string,input:unknown) {
   const body=object(input,['ingredientId','variantId','location']);
   const ingredientId=uuid(body.ingredientId),variantId=body.variantId===null?null:uuid(body.variantId);
   if (typeof body.location!=='string' || !body.location.trim() || body.location.length>120) throw new BadRequestException('Invalid location');
-  const rows=await db.query<{line_version:number;data:Purchase;applied_version:number|null;applied_ingredient_id:string|null;applied_variant_id:string|null;applied_location:string|null;applied_unit:string|null;applied_quantity:string|null;last_event_id:string|null}>('SELECT * FROM monet_purchase_reviews WHERE line_id=$1 FOR UPDATE',[uuid(lineId)]);
+  const rows=await db.query<{line_version:number;data:Purchase;recovery_pending:boolean;applied_version:number|null;applied_ingredient_id:string|null;applied_variant_id:string|null;applied_location:string|null;applied_unit:string|null;applied_quantity:string|null;last_event_id:string|null}>('SELECT * FROM monet_purchase_reviews WHERE line_id=$1 FOR UPDATE',[uuid(lineId)]);
   if (!rows.rowCount) throw new BadRequestException('Unknown purchase');
   const r=rows.rows[0], d=r.data;
+  if (r.recovery_pending) throw new ConflictException('Purchase has not been revalidated after recovery');
   if (r.applied_version===r.line_version) return {status:'already-applied'};
   if (r.applied_version!==null && (r.applied_ingredient_id!==ingredientId || r.applied_variant_id!==variantId || r.applied_location!==body.location)) throw new ConflictException('Correction must preserve the original stock mapping');
   if (d.deleted && r.applied_version===null) throw new BadRequestException('Unlinked deletion');

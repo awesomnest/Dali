@@ -3,7 +3,8 @@ import { ApiBody, ApiCookieAuth, ApiHeader, ApiOkResponse, ApiOperation, ApiTags
 import { csrf, pool, session, type Request } from '../auth.js';
 import { getFoodPage } from '../monet-client.js';
 import { householdWrite } from '../household/service.js';
-import { catalogueReview, confirmCatalogue, getCatalogueCursor, processCataloguePage } from './catalogue.js';
+import { captureFeedState, assertFeedGeneration } from './recovery.js';
+import { catalogueReview, confirmCatalogue, processCataloguePage } from './catalogue.js';
 
 @ApiTags('monet') @ApiCookieAuth() @Controller('monet/catalogue')
 export class MonetCatalogueController {
@@ -13,12 +14,13 @@ export class MonetCatalogueController {
     csrf(req); const user=await session(req); if(user.role!=='ADMIN') throw new ForbiddenException();
     const before=await pool.query<{ciphertext:string}>("SELECT ciphertext FROM integration_credentials WHERE provider='monet'");
     if(!before.rowCount) throw new HttpException('MONET disconnected',409);
-    const cursor=await getCatalogueCursor(); let page:unknown;
+    const {cursor,generation}=await captureFeedState('catalogue'); let page:unknown;
     try { page=await getFoodPage('catalogue',cursor); } catch { throw new HttpException('MONET catalogue feed unavailable',503); }
     return householdWrite(req,'manage','monet.catalogue.sync',async db=>{
       const credential=await db.query<{ciphertext:string}>("SELECT ciphertext FROM integration_credentials WHERE provider='monet' FOR SHARE");
       const consent=await db.query<{enabled:boolean}>("SELECT enabled FROM privacy_consents WHERE scope='monet' FOR SHARE");
       if(!credential.rowCount || credential.rows[0].ciphertext!==before.rows[0].ciphertext || !consent.rows[0]?.enabled) throw new HttpException('MONET connection changed',409);
+      await assertFeedGeneration(db,generation);
       return processCataloguePage(db,page,cursor);
     });
   }

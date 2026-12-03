@@ -23,6 +23,8 @@ try {
   await client.query('GRANT SELECT, INSERT, UPDATE ON TABLE recipe_view_preferences TO dali_runtime');
   await client.query('GRANT SELECT, INSERT, UPDATE (status, recipe_id) ON TABLE recipe_import_reviews TO dali_runtime');
   await client.query('GRANT SELECT, INSERT, UPDATE ON TABLE monet_sync_cursors, monet_purchase_reviews, monet_catalogue_products TO dali_runtime');
+  await client.query('GRANT DELETE ON TABLE monet_sync_cursors TO dali_runtime');
+  await client.query('GRANT SELECT, UPDATE (generation) ON TABLE monet_recovery_state TO dali_runtime');
   await client.query('GRANT SELECT, INSERT ON TABLE auth_sessions TO dali_runtime');
   await client.query('GRANT UPDATE (consumed_at, revoked_at) ON TABLE auth_sessions TO dali_runtime');
   await client.query('GRANT INSERT ON TABLE audit_events TO dali_runtime');

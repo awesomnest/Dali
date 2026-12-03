@@ -350,6 +350,11 @@ model RecipeImportReview {
   @@map("recipe_import_reviews")
 }
 
+model MonetRecoveryState {
+  id Boolean @id @default(true)
+  generation Int @default(0)
+  @@map("monet_recovery_state")
+}
 model MonetSyncCursor {
   feed String @id
   cursor String
@@ -357,6 +362,7 @@ model MonetSyncCursor {
   @@map("monet_sync_cursors")
 }
 model MonetPurchaseReview {
+  recoveryPending Boolean @default(false) @map("recovery_pending")
   ingredient CatalogueIngredient? @relation(fields: [appliedIngredientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   variant CatalogueVariant? @relation(fields: [appliedVariantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   event InventoryEvent? @relation(fields: [lastEventId], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -375,6 +381,7 @@ model MonetPurchaseReview {
 }
 
 model MonetCatalogueProduct {
+  recoveryPending Boolean @default(false) @map("recovery_pending")
   productId String @id @map("product_id") @db.Uuid
   updatedAt DateTime @map("updated_at") @db.Timestamptz(6)
   data Json @db.JsonB

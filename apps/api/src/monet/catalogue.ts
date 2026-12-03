@@ -52,25 +52,26 @@ export async function processCataloguePage(db:Db,input:unknown,expectedCursor:st
       if(newTime<oldTime) continue;
       if(newTime===oldTime) {
         const same=await db.query<{same:boolean}>('SELECT $1::jsonb=$2::jsonb AS same',[JSON.stringify(existing.data),JSON.stringify(product)]);
-        if(same.rows[0].same) continue;
+        if(same.rows[0].same) {await db.query('UPDATE monet_catalogue_products SET recovery_pending=false WHERE product_id=$1',[product.productId]);continue;}
         // MONET may substitute the current tombstone into a replayed snapshot.
         if(!product.deleted || existing.data.deleted) throw new ConflictException('Catalogue timestamp reused with different content');
       }
     }
-    await db.query(`INSERT INTO monet_catalogue_products(product_id,updated_at,data) VALUES($1,$2,$3) ON CONFLICT(product_id) DO UPDATE SET updated_at=EXCLUDED.updated_at,data=EXCLUDED.data`,[product.productId,product.updatedAt,JSON.stringify(product)]);
+    await db.query(`INSERT INTO monet_catalogue_products(product_id,updated_at,data) VALUES($1,$2,$3) ON CONFLICT(product_id) DO UPDATE SET updated_at=EXCLUDED.updated_at,data=EXCLUDED.data,recovery_pending=false`,[product.productId,product.updatedAt,JSON.stringify(product)]);
   }
   await db.query("INSERT INTO monet_sync_cursors(feed,cursor) VALUES('catalogue',$1) ON CONFLICT(feed) DO UPDATE SET cursor=EXCLUDED.cursor,updated_at=now()",[page.nextCursor]);
   return {count:page.items.length,hasMore:page.hasMore};
 }
 export async function catalogueReview() {
-  return (await pool.query(`SELECT product_id AS "productId",updated_at AS "updatedAt",data,ingredient_id AS "ingredientId",variant_id AS "variantId" FROM monet_catalogue_products WHERE data->>'deleted'='false' ORDER BY updated_at,product_id`)).rows;
+  return (await pool.query(`SELECT product_id AS "productId",updated_at AS "updatedAt",data,ingredient_id AS "ingredientId",variant_id AS "variantId",recovery_pending AS "recoveryPending" FROM monet_catalogue_products WHERE data->>'deleted'='false' ORDER BY updated_at,product_id`)).rows;
 }
 export async function confirmCatalogue(db:Db,productIdValue:string,input:unknown) {
   const body=object(input,['ingredientId','variantId','confirmed']);
   if(body.confirmed!==true) throw new BadRequestException('Explicit confirmation required');
   const productId=uuid(productIdValue),ingredientId=uuid(body.ingredientId),variantId=body.variantId===null?null:uuid(body.variantId);
-  const found=await db.query<{data:CatalogueItem}>('SELECT data FROM monet_catalogue_products WHERE product_id=$1 FOR UPDATE',[productId]);
+  const found=await db.query<{data:CatalogueItem;recovery_pending:boolean}>('SELECT data,recovery_pending FROM monet_catalogue_products WHERE product_id=$1 FOR UPDATE',[productId]);
   if(!found.rowCount || found.rows[0].data.deleted) throw new NotFoundException('Unknown or withdrawn product');
+  if(found.rows[0].recovery_pending) throw new ConflictException('Product has not been revalidated after recovery');
   if(!(await db.query('SELECT 1 FROM catalogue_ingredients WHERE id=$1 AND merged_into IS NULL',[ingredientId])).rowCount) throw new BadRequestException('Unknown ingredient');
   if(variantId && !(await db.query("SELECT 1 FROM catalogue_variants WHERE id=$1 AND ingredient_id=$2 AND data->>'mappingStatus'='confirmed'",[variantId,ingredientId])).rowCount) throw new BadRequestException('Unconfirmed variant');
   await db.query('UPDATE monet_catalogue_products SET ingredient_id=$2,variant_id=$3 WHERE product_id=$1',[productId,ingredientId,variantId]);
