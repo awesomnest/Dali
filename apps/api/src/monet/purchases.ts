@@ -81,3 +81,61 @@ export async function confirmPurchase(db:Db,actor:User,lineId:string,input:unkno
   await db.query('UPDATE monet_purchase_reviews SET applied_version=$2,applied_ingredient_id=$3,applied_variant_id=$4,applied_location=$5,applied_unit=$6,applied_quantity=$7,last_event_id=$8 WHERE line_id=$1',[lineId,r.line_version,ingredientId,variantId,body.location,unit,quantity,eventId]);
   return {status:'applied',eventId};
 }
+
+/** Exact units only; a missing unit or loss of precision requires separate review. */
+function purchaseQuantity(data:Purchase, unit:string): string {
+  const source=({KG:'kg',L:'l',PIECE:'piece'} as const)[data.unit as 'KG'|'L'|'PIECE'];
+  if (!source || !data.quantity || data.deleted) throw new BadRequestException('Purchase quantity requires review');
+  try {
+    const result=convertQuantity(data.quantity,source,unit as Unit,{precision:6,rounding:'down'});
+    const reverse=convertQuantity(result.value,unit as Unit,source,{precision:6,rounding:'down'});
+    const normalize=(value:string)=>{const [w,f='']=value.split('.');return BigInt(w)*1_000_000n+BigInt(f.padEnd(6,'0'));};
+    if(normalize(reverse.value)!==normalize(data.quantity)) throw new Error('inexact');
+    return result.value;
+  } catch {throw new BadRequestException('Purchase quantity requires review');}
+}
+
+/** The existing ledger has no merchant/date/product linkage: candidates require an adult decision. */
+export async function localPurchaseCandidates(lineId:string) {
+  const found=await pool.query<{data:Purchase}>('SELECT data FROM monet_purchase_reviews WHERE line_id=$1',[uuid(lineId)]);
+  if (!found.rowCount || found.rows[0].data.deleted) throw new BadRequestException('Unknown purchase');
+  const data=found.rows[0].data;
+  const candidates=await pool.query<{id:string;ingredientId:string;variantId:string|null;location:string;unit:string;quantity:string;reason:string;createdAt:Date}>(`
+    SELECT e.id,e.ingredient_id AS "ingredientId",e.variant_id AS "variantId",e.location,e.unit,e.delta::text AS quantity,e.reason,e.created_at AS "createdAt"
+    FROM inventory_events e LEFT JOIN monet_purchase_links l ON l.local_event_id=e.id
+    WHERE e.kind='purchase' AND e.source<>'monet' AND e.delta>0 AND e.confidence='exact' AND l.local_event_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM inventory_events correction WHERE correction.compensates_id=e.id)
+    ORDER BY e.created_at DESC,e.id DESC LIMIT 200`);
+  return candidates.rows.filter(row=>{try {const quantity=purchaseQuantity(data,row.unit);return Number.isFinite(Number(quantity)) && BigInt(quantity.replace('.',''))===BigInt(row.quantity.replace('.',''));}catch{return false;}});
+}
+
+/** Caller holds household write lock. One local purchase may be linked to only one external line. */
+export async function linkLocalPurchase(db:Db,actor:User,lineIdValue:string,input:unknown) {
+  const body=object(input,['eventId','confirmed']);
+  if (body.confirmed!==true) throw new BadRequestException('Explicit confirmation required');
+  const lineId=uuid(lineIdValue),eventId=uuid(body.eventId);
+  const line=await db.query<{line_version:number;data:Purchase;applied_version:number|null;applied_ingredient_id:string|null;applied_variant_id:string|null;applied_location:string|null;applied_unit:string|null;applied_quantity:string|null;last_event_id:string|null}>('SELECT * FROM monet_purchase_reviews WHERE line_id=$1 FOR UPDATE',[lineId]);
+  if(!line.rowCount) throw new BadRequestException('Unknown purchase');
+  const prior=await db.query<{local_event_id:string}>('SELECT local_event_id FROM monet_purchase_links WHERE line_id=$1',[lineId]);
+  if(prior.rowCount) { if(prior.rows[0].local_event_id===eventId) return {status:'already-linked'}; throw new ConflictException('Purchase already linked'); }
+  const r=line.rows[0]; if(r.data.deleted) throw new BadRequestException('Deleted purchase cannot be linked');
+  if(r.applied_version!==null && r.applied_version!==r.line_version) throw new ConflictException('Review the pending correction first');
+  const event=await db.query<{id:string;ingredient_id:string;variant_id:string|null;location:string;unit:string;delta:string;kind:string;source:string;confidence:string}>('SELECT id,ingredient_id,variant_id,location,unit,delta::text,kind,source,confidence FROM inventory_events WHERE id=$1 FOR SHARE',[eventId]);
+  if(!event.rowCount) throw new BadRequestException('Unknown local purchase');
+  const e=event.rows[0]; if(e.kind!=='purchase'||e.source==='monet'||e.confidence!=='exact'||Number(e.delta)<=0) throw new BadRequestException('An exact local purchase is required');
+  if((await db.query('SELECT 1 FROM monet_purchase_links WHERE local_event_id=$1',[eventId])).rowCount) throw new ConflictException('Local purchase already linked');
+  if((await db.query('SELECT 1 FROM inventory_events WHERE compensates_id=$1',[eventId])).rowCount) throw new ConflictException('Corrected local purchase requires manual review');
+  const quantity=purchaseQuantity(r.data,e.unit);
+  const equal=await db.query<{same:boolean}>('SELECT $1::numeric=$2::numeric AS same',[quantity,e.delta]);
+  if(!equal.rows[0].same) throw new ConflictException('Purchase quantities differ');
+  if(r.applied_version!==null) {
+    if(r.applied_ingredient_id!==e.ingredient_id||r.applied_variant_id!==e.variant_id||r.applied_location!==e.location||r.applied_unit!==e.unit) throw new ConflictException('Purchase stock mappings differ');
+    const matches=await db.query<{same:boolean}>('SELECT $1::numeric=$2::numeric AS same',[r.applied_quantity,e.delta]); if(!matches.rows[0].same) throw new ConflictException('Purchase quantities differ');
+    const safe=await db.query<{ok:boolean}>(`SELECT COALESCE(SUM(delta),0)-$5::numeric>=COALESCE(SUM(reserved_delta),0) AS ok FROM inventory_events WHERE ingredient_id=$1 AND variant_id IS NOT DISTINCT FROM $2::uuid AND location=$3 AND unit=$4`,[e.ingredient_id,e.variant_id,e.location,e.unit,e.delta]);
+    if(!safe.rows[0].ok) throw new ConflictException('Insufficient available stock to remove duplicate');
+    await db.query(`INSERT INTO inventory_events(id,command_key,actor_id,kind,ingredient_id,variant_id,location,unit,delta,reserved_delta,confidence,uncertainty,reason,source,compensates_id) VALUES($1,$2,$3,'correction',$4,$5,$6,$7,-$8::numeric,0,'exact','','Reconcile duplicate purchase','monet',$9)`,[randomUUID(),`monet-link:${lineId}`,actor.id,e.ingredient_id,e.variant_id,e.location,e.unit,e.delta,r.last_event_id]);
+  }
+  await db.query('INSERT INTO monet_purchase_links(line_id,local_event_id,actor_id) VALUES ($1,$2,$3)',[lineId,eventId,actor.id]);
+  await db.query('UPDATE monet_purchase_reviews SET applied_version=$2,applied_ingredient_id=$3,applied_variant_id=$4,applied_location=$5,applied_unit=$6,applied_quantity=$7,last_event_id=$8 WHERE line_id=$1',[lineId,r.line_version,e.ingredient_id,e.variant_id,e.location,e.unit,e.delta,eventId]);
+  return {status:'linked'};
+}

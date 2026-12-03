@@ -4,7 +4,7 @@ import { csrf, pool, session, type Request } from '../auth.js';
 import { getFoodPage } from '../monet-client.js';
 import { householdWrite } from '../household/service.js';
 import { captureFeedState, assertFeedGeneration } from './recovery.js';
-import { confirmPurchase, processPurchasePage, purchaseReviews } from './purchases.js';
+import { confirmPurchase, processPurchasePage, purchaseReviews, localPurchaseCandidates, linkLocalPurchase } from './purchases.js';
 
 @ApiTags('monet') @ApiCookieAuth() @Controller('monet')
 export class MonetPurchasesController {
@@ -27,6 +27,12 @@ export class MonetPurchasesController {
   @Get('review') @ApiOperation({summary:'Review MONET purchase lines requiring a mapping or correction'})
   @ApiOkResponse({schema:{type:'array',items:{type:'object',properties:{lineId:{type:'string',format:'uuid'},version:{type:'integer'},productId:{type:'string',nullable:true},variantId:{type:'string',nullable:true},quantity:{type:'string',nullable:true},unit:{type:'string',nullable:true},purchaseDate:{type:'string',nullable:true},merchantLabel:{type:'string',nullable:true},suggestedIngredientId:{type:'string',format:'uuid',nullable:true},recoveryPending:{type:'boolean',description:'Not seen in a post-recovery snapshot'},reason:{type:'string'}}}}})
   async review(@Req() req:Request) { const user=await session(req); if(user.role!=='ADMIN') throw new ForbiddenException(); return purchaseReviews(); }
+  @Get('review/:lineId/candidates') @ApiOperation({summary:'List exact-quantity local purchase candidates; explicit review required'})
+  @ApiOkResponse({schema:{type:'array',items:{type:'object',properties:{id:{type:'string',format:'uuid'},ingredientId:{type:'string',format:'uuid'},variantId:{type:'string',format:'uuid',nullable:true},location:{type:'string'},unit:{type:'string'},quantity:{type:'string'},reason:{type:'string'},createdAt:{type:'string',format:'date-time'}}}}})
+  async candidates(@Req() req:Request,@Param('lineId') lineId:string) { const user=await session(req); if(user.role!=='ADMIN') throw new ForbiddenException(); return localPurchaseCandidates(lineId); }
+  @Post('review/:lineId/link') @ApiHeader({name:'X-CSRF-Token',required:true})
+  @ApiBody({schema:{type:'object',additionalProperties:false,required:['eventId','confirmed'],properties:{eventId:{type:'string',format:'uuid'},confirmed:{type:'boolean',enum:[true]}}}})
+  async link(@Req() req:Request,@Param('lineId') lineId:string,@Body() input:unknown) { const user=await session(req); if(user.role!=='ADMIN') throw new ForbiddenException(); return householdWrite(req,'manage','monet.purchase.link',(db,actor)=>linkLocalPurchase(db,actor,lineId,input)); }
   @Post('review/:lineId/confirm') @ApiHeader({name:'X-CSRF-Token',required:true})
   @ApiBody({schema:{type:'object',additionalProperties:false,required:['ingredientId','variantId','location'],properties:{ingredientId:{type:'string',format:'uuid'},variantId:{type:'string',format:'uuid',nullable:true},location:{type:'string'}}}})
   async confirm(@Req() req:Request,@Param('lineId') lineId:string,@Body() input:unknown) { const user=await session(req); if(user.role!=='ADMIN') throw new ForbiddenException(); return householdWrite(req,'manage','monet.purchase.confirm',(db,actor)=>confirmPurchase(db,actor,lineId,input)); }
