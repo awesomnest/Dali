@@ -29,7 +29,7 @@ export async function monetRequest(connection:Connection, path:string):Promise<u
     if (isIP(address)!==4) return false;
     const [a,b]=address.split('.').map(Number);
     const privateAddress=a===10 || a===127 || a===0 || a>=224 || (a===169&&b===254) || (a===172&&b>=16&&b<=31) || (a===192&&b===168) || (a===100&&b>=64&&b<=127);
-    return (target.protocol === 'https:' && !privateAddress) || (connection.approveLocal && a!==0 && a<224 && !(a===169&&b===254));
+    return (target.protocol === 'https:' && !privateAddress) || (connection.approveLocal && privateAddress && a!==0 && a<224 && !(a===169&&b===254) && !(a===100&&b>=64&&b<=127));
   };
   if (!addresses.length || addresses.some(a=>!safe(a.address))) throw new Error('MONET destination rejected');
   const fresh=await getMonetConnection();
