@@ -14,6 +14,10 @@ test('MONET source remains bound across disconnect and competing setup', {skip:!
     await pool.query("INSERT INTO users(id,email,password_hash,role) VALUES($1,$2,'test','ADMIN')",[actor,`${actor}@example.invalid`]);
     const first={origin:'https://monet-one.example',secret:'synthetic-secret-one',approveLocal:false};
     const other={origin:'https://monet-two.example',secret:'synthetic-secret-two',approveLocal:false};
+    await pool.query('CREATE TABLE IF NOT EXISTS monet_sync_cursors(feed text PRIMARY KEY, cursor text NOT NULL)');
+    await pool.query("INSERT INTO monet_sync_cursors(feed,cursor) VALUES('purchases','old-cursor')");
+    await assert.rejects(saveMonetConnection(first,actor),/source identity unknown/);
+    await pool.query("DELETE FROM monet_sync_cursors WHERE feed='purchases'");
     const concurrent=await Promise.allSettled([saveMonetConnection(first,actor),saveMonetConnection(other,actor)]);
     assert.equal(concurrent.filter(x=>x.status==='fulfilled').length,1);
     assert.equal(concurrent.filter(x=>x.status==='rejected').length,1);
