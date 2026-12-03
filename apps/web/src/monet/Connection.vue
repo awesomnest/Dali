@@ -8,11 +8,13 @@ const props = defineProps<{ locale: Locale }>();
 const t = computed(() => monetMessages[props.locale]);
 type Capability = 'catalogue' | 'purchases' | 'prices' | 'offers';
 interface Status { state: string; pinnedRevision: string; origin?: string; capabilities: Record<Capability, boolean>; reason?: string }
-interface Review { lineId: string; version: number; productId: string | null; variantId: string | null; quantity: string | null; unit: string | null; purchaseDate: string | null; merchantLabel: string | null; reason: string }
+interface Review { suggestedIngredientId?: string | null; lineId: string; version: number; productId: string | null; variantId: string | null; quantity: string | null; unit: string | null; purchaseDate: string | null; merchantLabel: string | null; reason: string }
+interface CatalogueReview {productId:string; data:{name:string;brand:string|null;category:{nameEn:string;nameSk:string}|null};ingredientId:string|null;variantId:string|null}
 interface Ingredient { id: string; nameEn: string; nameSk: string }
 interface Location {name: string}
 const status = ref<Status>();
 const origin = ref(''); const secret = ref(''); const approveLocal = ref(false); const consent = ref(false);
+const catalogueReviews = ref<CatalogueReview[]>([]); const catalogueSelected = ref<Record<string,string>>({});
 const reviews = ref<Review[]>([]); const ingredients = ref<Ingredient[]>([]); const locations = ref<Location[]>([]);
 const selected = ref<Record<string, { ingredientId: string; location: string }>>({});
 const loading = ref(false); const busy = ref(false); const failed = ref(false); const notice = ref(''); const testState = ref('');
@@ -35,8 +37,34 @@ async function loadReview() {
       authenticatedRead<Review[]>('monet/review'), authenticatedRead<Ingredient[]>('catalogue/ingredients'), authenticatedRead<Location[]>('inventory/options'),
     ]);
     reviews.value = lines; ingredients.value = catalog; locations.value = storage;
-    for (const line of lines) selected.value[line.lineId] ??= {ingredientId: '', location: ''};
+    for (const line of lines) selected.value[line.lineId] ??= {ingredientId: line.suggestedIngredientId ?? '', location: ''};
   } catch { notice.value = t.value.reviewError; }
+}
+async function loadCatalogueReview() {
+  try {
+    const [items, catalog] = await Promise.all([authenticatedRead<CatalogueReview[]>('monet/catalogue/review'), authenticatedRead<Ingredient[]>('catalogue/ingredients')]);
+    catalogueReviews.value = items; ingredients.value = catalog;
+    for (const item of items) catalogueSelected.value[item.productId] ??= item.ingredientId ?? '';
+  } catch { notice.value = t.value.reviewError; }
+}
+async function syncCatalogue() {
+  busy.value = true; notice.value = '';
+  try {
+    let more = true; let pages = 0;
+    while (more && pages < 100) { const result = await authenticatedWrite<{hasMore:boolean}>('monet/catalogue/sync', 'POST', {}); more = result.hasMore; pages++; }
+    notice.value = more ? t.value.syncIncomplete : t.value.synced;
+    await loadCatalogueReview();
+  } catch { notice.value = t.value.actionError; }
+  finally { busy.value = false; }
+}
+async function confirmCatalogue(item: CatalogueReview) {
+  const ingredientId = catalogueSelected.value[item.productId]; if (!ingredientId) return;
+  busy.value = true; notice.value = '';
+  try {
+    await authenticatedWrite(`monet/catalogue/${encodeURIComponent(item.productId)}/confirm`, 'POST', {ingredientId,variantId:null,confirmed:true});
+    notice.value = t.value.catalogueConfirmed; await loadCatalogueReview();
+  } catch { notice.value = t.value.actionError; }
+  finally { busy.value = false; }
 }
 async function act(action: 'save' | 'test' | 'disconnect' | 'sync') {
   busy.value = true; notice.value = '';
@@ -46,12 +74,14 @@ async function act(action: 'save' | 'test' | 'disconnect' | 'sync') {
     else if (action === 'test') {
       const result = await authenticatedWrite<{state: string}>('monet/test', 'POST', {});
       testState.value = result.state;
-    } else if (action === 'sync') { const result = await authenticatedWrite<{hasMore: boolean}>('monet/sync', 'POST', {}); more = result.hasMore === true; }
-    else await authenticatedWrite(`monet/${action}`, 'POST', {});
+    } else if (action === 'sync') {
+      let pages = 0; more = true;
+      while (more && pages < 100) { const result = await authenticatedWrite<{hasMore:boolean}>('monet/sync', 'POST', {}); more = result.hasMore; pages++; }
+    } else await authenticatedWrite(`monet/${action}`, 'POST', {});
     secret.value = '';
     notice.value = action === 'save' ? t.value.saved : action === 'test' ? (testState.value === 'connected' ? t.value.tested : testState.value === 'revoked' ? t.value.revoked : t.value.testFailed) : action === 'disconnect' ? t.value.disconnectedNotice : more ? t.value.syncMore : t.value.synced;
     await load();
-    if (action === 'disconnect') reviews.value = [];
+    if (action === 'disconnect') { reviews.value = []; catalogueReviews.value = []; }
     else if (action === 'sync') await loadReview();
   } catch { secret.value = ''; notice.value = t.value.actionError; }
   finally { busy.value = false; }
@@ -97,11 +127,24 @@ onMounted(load);
       </form>
       <div v-if="status.state !== 'unsupported' && status.state !== 'disconnected'">
         <button type="button" :disabled="busy" @click="act('test')">{{ t.test }}</button>
+        <button type="button" :disabled="busy" @click="syncCatalogue">{{ t.syncCatalogue }}</button>
+        <button type="button" :disabled="busy" @click="loadCatalogueReview">{{ t.reviewCatalogue }}</button>
         <button type="button" :disabled="busy" @click="act('sync')">{{ t.sync }}</button>
         <button type="button" :disabled="busy" @click="act('disconnect')">{{ t.disconnect }}</button>
         <button type="button" :disabled="busy" @click="loadReview">{{ t.review }}</button>
       </div>
       <p v-if="notice" role="status">{{ notice }}</p>
+      <div v-if="catalogueReviews.length">
+        <h3>{{ t.reviewCatalogue }}</h3>
+        <article v-for="item in catalogueReviews" :key="item.productId">
+          <p>{{ item.data.name }} · {{ item.data.brand }} · {{ locale === 'sk' ? item.data.category?.nameSk : item.data.category?.nameEn }}</p>
+          <form @submit.prevent="confirmCatalogue(item)">
+            <label :for="`catalogue-${item.productId}`">{{ t.ingredient }}</label>
+            <select :id="`catalogue-${item.productId}`" v-model="catalogueSelected[item.productId]" required><option value="">{{ t.choose }}</option><option v-for="ingredient in ingredients" :key="ingredient.id" :value="ingredient.id">{{ locale === 'sk' ? ingredient.nameSk : ingredient.nameEn }}</option></select>
+            <button type="submit" :disabled="busy">{{ t.confirmCatalogue }}</button>
+          </form>
+        </article>
+      </div>
       <div v-if="reviews.length">
         <h3>{{ t.review }}</h3>
         <article v-for="line in reviews" :key="line.lineId">
