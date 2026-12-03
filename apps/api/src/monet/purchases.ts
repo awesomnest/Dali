@@ -97,7 +97,7 @@ function purchaseQuantity(data:Purchase, unit:string): string {
 
 /** The existing ledger has no merchant/date/product linkage: candidates require an adult decision. */
 export async function localPurchaseCandidates(lineId:string) {
-  const found=await pool.query<{data:Purchase}>('SELECT data FROM monet_purchase_reviews WHERE line_id=$1',[uuid(lineId)]);
+  const found=await pool.query<{data:Purchase}>('SELECT data FROM monet_purchase_reviews WHERE line_id=$1 AND NOT recovery_pending',[uuid(lineId)]);
   if (!found.rowCount || found.rows[0].data.deleted) throw new BadRequestException('Unknown purchase');
   const data=found.rows[0].data;
   const candidates=await pool.query<{id:string;ingredientId:string;variantId:string|null;location:string;unit:string;quantity:string;reason:string;createdAt:Date}>(`
@@ -114,11 +114,11 @@ export async function linkLocalPurchase(db:Db,actor:User,lineIdValue:string,inpu
   const body=object(input,['eventId','confirmed']);
   if (body.confirmed!==true) throw new BadRequestException('Explicit confirmation required');
   const lineId=uuid(lineIdValue),eventId=uuid(body.eventId);
-  const line=await db.query<{line_version:number;data:Purchase;applied_version:number|null;applied_ingredient_id:string|null;applied_variant_id:string|null;applied_location:string|null;applied_unit:string|null;applied_quantity:string|null;last_event_id:string|null}>('SELECT * FROM monet_purchase_reviews WHERE line_id=$1 FOR UPDATE',[lineId]);
+  const line=await db.query<{line_version:number;data:Purchase;recovery_pending:boolean;applied_version:number|null;applied_ingredient_id:string|null;applied_variant_id:string|null;applied_location:string|null;applied_unit:string|null;applied_quantity:string|null;last_event_id:string|null}>('SELECT * FROM monet_purchase_reviews WHERE line_id=$1 FOR UPDATE',[lineId]);
   if(!line.rowCount) throw new BadRequestException('Unknown purchase');
   const prior=await db.query<{local_event_id:string}>('SELECT local_event_id FROM monet_purchase_links WHERE line_id=$1',[lineId]);
   if(prior.rowCount) { if(prior.rows[0].local_event_id===eventId) return {status:'already-linked'}; throw new ConflictException('Purchase already linked'); }
-  const r=line.rows[0]; if(r.data.deleted) throw new BadRequestException('Deleted purchase cannot be linked');
+  const r=line.rows[0]; if(r.recovery_pending) throw new ConflictException('Purchase must be revalidated after recovery'); if(r.data.deleted) throw new BadRequestException('Deleted purchase cannot be linked');
   if(r.applied_version!==null && r.applied_version!==r.line_version) throw new ConflictException('Review the pending correction first');
   const event=await db.query<{id:string;ingredient_id:string;variant_id:string|null;location:string;unit:string;delta:string;kind:string;source:string;confidence:string}>('SELECT id,ingredient_id,variant_id,location,unit,delta::text,kind,source,confidence FROM inventory_events WHERE id=$1 FOR SHARE',[eventId]);
   if(!event.rowCount) throw new BadRequestException('Unknown local purchase');

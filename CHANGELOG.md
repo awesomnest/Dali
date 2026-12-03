@@ -7,6 +7,7 @@ All notable changes are documented here following Keep a Changelog. No applicati
 - Add E0.1 Vue shell, database roles and initial migration, admin bootstrap, authenticated queue, and Compose deployment scaffolding. Deployment gate remains open pending full verification.
 
 ### Added
+- Add opt-in scheduled MONET synchronization, safe feed rebootstrap, and explicit local purchase reconciliation with compensating ledger entries.
 - Allow administrators to restart MONET feeds while preserving stock and marking previously imported data unverified until seen again.
 - Add opt-in MONET v1 connection setup, purchase review with compensating inventory entries, and on-demand food prices and offers. Live compatibility and automatic synchronization remain in progress.
 - Add a disabled MONET price assessment boundary and strict offer projection; unsupported history and coverage remain unknown.

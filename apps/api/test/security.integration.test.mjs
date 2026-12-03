@@ -96,6 +96,10 @@ test('authentication, CSRF, role checks, rotation replay and audit atomicity', {
       assert.equal((await request('/auth/login','POST',{email:`${role}@example.invalid`,password})).status,200);
       assert.equal((await request('/monet/status')).status,403);
       assert.equal((await request('/monet/price-assessment')).status,403);
+      assert.equal((await request('/monet/schedule')).status,403);
+      assert.equal((await request('/monet/rebootstrap','POST',{confirmed:true})).status,403);
+      assert.equal((await request('/monet/sync','POST',{})).status,403);
+      assert.equal((await request('/monet/catalogue/review')).status,403);
       assert.equal((await request('/privacy/consents')).status,403);
       assert.equal((await request('/privacy/consents/ai','PUT',{enabled:false})).status,403);
       assert.equal((await request('/privacy/credentials/example','PUT',{secret:'synthetic-secret'})).status,403);

@@ -1,6 +1,6 @@
 # M3 — MONET integration
 
-**Status:** In progress; live verification and acceptance remain open. **Priority:** Core (v1). **Goal:** Optional API integration after DALI owns its catalogue and inventory.
+**Status:** In review; maintainer decision pending. **Priority:** Core (v1). **Goal:** Optional API integration after DALI owns its catalogue and inventory.
 
 **Milestone dependency:** M2 completion gate. Earlier requirements remain applicable.
 

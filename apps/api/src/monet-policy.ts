@@ -1,6 +1,6 @@
 import { isIP } from 'node:net';
 
-export const PINNED_MONET_REVISION = '9ec76e5ca17b2325a9f0d745c24fe267cd4a7dd8';
+export const PINNED_MONET_REVISION = '92e46956043b44d9826fcd4e90e0f401f3594686';
 
 /** Validate an administrator-supplied origin before any future connector can use it. */
 export function monetOrigin(input: string, approveLocal = false): string {

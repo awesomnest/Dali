@@ -58,7 +58,7 @@ test('M2 household, catalogue edits, ledger and recipe survive M3 migration with
     await runtime.connect();
     for (const table of ['monet_sync_cursors','monet_purchase_reviews','monet_catalogue_products']) {
       for (const privilege of ['SELECT','INSERT','UPDATE']) assert.equal((await runtime.query("SELECT has_table_privilege(current_user,$1,$2) AS allowed",[table,privilege])).rows[0].allowed,true);
-      assert.equal((await runtime.query("SELECT has_table_privilege(current_user,$1,'DELETE') AS allowed",[table])).rows[0].allowed,false);
+      assert.equal((await runtime.query("SELECT has_table_privilege(current_user,$1,'DELETE') AS allowed",[table])).rows[0].allowed,table==='monet_sync_cursors');
     }
     await assert.rejects(runtime.query('DELETE FROM inventory_events'),{code:'42501'});
     await assert.rejects(runtime.query('UPDATE recipe_versions SET data=data'),{code:'42501'});

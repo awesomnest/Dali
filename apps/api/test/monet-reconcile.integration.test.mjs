@@ -19,6 +19,10 @@ test('explicit local purchase links conserve stock for either arrival order and 
     await db.query("INSERT INTO users(id,email,password_hash,role) VALUES($1,$2,'test','ADMIN')",[actor.id,actor.email]);
     await db.query('UPDATE household_settings SET "values"=$1',[JSON.stringify({kitchen:{storage:[{name:'Pantry',type:'pantry'}]}})]);
     await local(local1); await tx(()=>processPurchasePage(db,page([a,b,c],'c1'),null));
+    await db.query('UPDATE monet_purchase_reviews SET recovery_pending=true WHERE line_id=$1',[first]);
+    await assert.rejects(localPurchaseCandidates(first));
+    await assert.rejects(tx(()=>linkLocalPurchase(db,actor,first,{eventId:local1,confirmed:true})),/revalidated/);
+    await db.query('UPDATE monet_purchase_reviews SET recovery_pending=false WHERE line_id=$1',[first]);
     assert.equal((await localPurchaseCandidates(first))[0].id,local1);
     await assert.rejects(tx(()=>linkLocalPurchase(db,actor,first,{eventId:local1,confirmed:false})));
     await tx(()=>linkLocalPurchase(db,actor,first,{eventId:local1,confirmed:true}));
