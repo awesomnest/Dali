@@ -1,11 +1,27 @@
-import { Body, Controller, ForbiddenException, Get, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, HttpException, Param, Post, Req } from '@nestjs/common';
 import { ApiBody, ApiCookieAuth, ApiHeader, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { session, type Request } from '../auth.js';
+import { csrf, pool, session, type Request } from '../auth.js';
+import { getFoodPage } from '../monet-client.js';
 import { householdWrite } from '../household/service.js';
-import { confirmPurchase, purchaseReviews } from './purchases.js';
+import { confirmPurchase, getPurchaseCursor, processPurchasePage, purchaseReviews } from './purchases.js';
 
 @ApiTags('monet') @ApiCookieAuth() @Controller('monet')
 export class MonetPurchasesController {
+  @Post('sync') @ApiHeader({name:'X-CSRF-Token',required:true})
+  @ApiOperation({summary:'Process one MONET purchase feed page into local review'})
+  async sync(@Req() req:Request) {
+    csrf(req); const user=await session(req); if(user.role!=='ADMIN') throw new ForbiddenException();
+    const before=await pool.query<{ciphertext:string}>("SELECT ciphertext FROM integration_credentials WHERE provider='monet'");
+    if (!before.rowCount) throw new HttpException('MONET disconnected',409);
+    const cursor=await getPurchaseCursor(); let page:unknown;
+    try { page=await getFoodPage('purchases',cursor); } catch { throw new HttpException('MONET purchase feed unavailable',503); }
+    return householdWrite(req,'manage','monet.purchase.sync',async(db)=>{
+      const credential=await db.query<{ciphertext:string}>("SELECT ciphertext FROM integration_credentials WHERE provider='monet' FOR SHARE");
+      const consent=await db.query<{enabled:boolean}>("SELECT enabled FROM privacy_consents WHERE scope='monet' FOR SHARE");
+      if (!credential.rowCount || credential.rows[0].ciphertext!==before.rows[0].ciphertext || !consent.rows[0]?.enabled) throw new HttpException('MONET connection changed',409);
+      return processPurchasePage(db,page,cursor);
+    });
+  }
   @Get('review') @ApiOperation({summary:'Review MONET purchase lines requiring a mapping or correction'})
   @ApiOkResponse({schema:{type:'array',items:{type:'object',properties:{lineId:{type:'string',format:'uuid'},version:{type:'integer'},productId:{type:'string',nullable:true},variantId:{type:'string',nullable:true},quantity:{type:'string',nullable:true},unit:{type:'string',nullable:true},purchaseDate:{type:'string',nullable:true},merchantLabel:{type:'string',nullable:true},reason:{type:'string'}}}}})
   async review(@Req() req:Request) { const user=await session(req); if(user.role!=='ADMIN') throw new ForbiddenException(); return purchaseReviews(); }
