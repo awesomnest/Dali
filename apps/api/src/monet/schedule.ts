@@ -2,8 +2,9 @@ import { BadRequestException } from '@nestjs/common';
 import type pg from 'pg';
 import { audit, object, pool } from '../auth.js';
 import { getFoodPage, getMonetConnection } from '../monet-client.js';
-import { getPurchaseCursor, processPurchasePage } from './purchases.js';
-import { getCatalogueCursor, processCataloguePage } from './catalogue.js';
+import { processPurchasePage } from './purchases.js';
+import { processCataloguePage } from './catalogue.js';
+import { captureFeedState, assertFeedGeneration } from './recovery.js';
 
 type Feed = 'catalogue' | 'purchases';
 type RequestFeed = (feed: Feed, cursor: string|null) => Promise<unknown>;
@@ -40,7 +41,7 @@ export async function scheduledTick(request:RequestFeed=getFoodPage):Promise<boo
     for(const feed of ['catalogue','purchases'] as const) {
       let more=true;
       for(let page=0;page<10&&more;page++) {
-        const cursor=feed==='catalogue'?await getCatalogueCursor():await getPurchaseCursor();
+        const {cursor,generation}=await captureFeedState(feed);
         const input=await request(feed,cursor);
         const db=await pool.connect();
         try {
@@ -51,6 +52,7 @@ export async function scheduledTick(request:RequestFeed=getFoodPage):Promise<boo
           const consent=await db.query<{enabled:boolean}>("SELECT enabled FROM privacy_consents WHERE scope='monet' FOR SHARE");
           const admin=await db.query("SELECT 1 FROM users WHERE id=$1 AND role='ADMIN'",[state.actorId]);
           if(!current.rows[0]?.enabled||current.rows[0].revision!==state.revision||!admin.rowCount||!credential.rowCount||credential.rows[0].ciphertext!==before.rows[0].ciphertext||!consent.rows[0]?.enabled) throw new Error('MONET schedule disabled');
+          await assertFeedGeneration(db,generation);
           const processed=feed==='catalogue'?await processCataloguePage(db,input,cursor):await processPurchasePage(db,input,cursor);
           await audit(db,state.actorId,`monet.${feed}.scheduled`);
           await db.query('COMMIT'); more=processed.hasMore;
