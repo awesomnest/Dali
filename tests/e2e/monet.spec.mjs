@@ -68,7 +68,7 @@ test('admin configures MONET, grants consent, and sees revoked access in both lo
   await panel.getByRole('button',{name:'Save connection'}).press('Enter');
   await expect(panel.getByLabel('Read-only service token')).toHaveValue('');
   await panel.getByRole('button',{name:'Sync purchases'}).press('Enter');
-  await expect(panel.getByText('Purchase page processed.')).toBeVisible();
+  await expect(panel.getByText('Sync completed.')).toBeVisible();
   await panel.getByRole('button',{name:'Test connection'}).press('Enter');
   await expect(panel.getByText('Access revoked')).toBeVisible();
   await page.locator('header').getByLabel('Language').selectOption('sk');

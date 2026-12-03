@@ -51,11 +51,17 @@ export class MonetController {
 
   @Get('status')
   @ApiOperation({summary:'Report pinned MONET compatibility and disabled capabilities'})
-  @ApiOkResponse({schema:{type:'object',properties:{state:{type:'string',enum:['disconnected','configured']},pinnedRevision:{type:'string'},reason:{type:'string'},capabilities:{type:'object',properties:Object.fromEntries(Object.keys(status.capabilities).map(k=>[k,{type:'boolean'}]))}}}})
+  @ApiOkResponse({schema:{type:'object',properties:{state:{type:'string',enum:['disconnected','connected','unsupported','revoked','unavailable']},pinnedRevision:{type:'string'},reason:{type:'string'},capabilities:{type:'object',properties:Object.fromEntries(Object.keys(status.capabilities).map(k=>[k,{type:'boolean'}]))}}}})
   async getStatus(@Req() req: Request) {
     const user = await session(req);
     if (user.role !== 'ADMIN') throw new ForbiddenException();
     const connection=await getMonetConnection();
-    return {...status,state:connection ? 'configured' : 'disconnected',connected:!!connection,...(connection ? {origin:connection.origin} : {})};
+    if (!connection) return {...status,state:'disconnected',connected:false};
+    try {
+      const response=await monetRequest(connection,'/api/v1/service/food/capabilities') as {contractVersion?:unknown;enabledCapabilities?:unknown};
+      if (response.contractVersion!==1 || !Array.isArray(response.enabledCapabilities) || !response.enabledCapabilities.every(value=>typeof value==='string')) return {...status,state:'unsupported',connected:false,origin:connection.origin};
+      const offered=new Set(response.enabledCapabilities as string[]);
+      return {...status,state:'connected',connected:true,origin:connection.origin,reason:'',capabilities:{catalogue:offered.has('catalogue'),purchases:offered.has('purchases'),prices:offered.has('prices'),offers:offered.has('offers'),coverage:offered.has('prices')}};
+    } catch (error) { return {...status,state:error instanceof Error && error.message==='MONET access revoked'?'revoked':'unavailable',connected:false,origin:connection.origin}; }
   }
 }
