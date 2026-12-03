@@ -31,5 +31,10 @@ test('purchase pages, replay, correction and tombstone are atomic', {skip:!url},
     assert.equal(events.length,3); assert.deepEqual(events.map(e=>e.delta),['500.000000','250.000000','-750.000000']);
     assert.equal(events[1].kind,'correction');assert.ok(events[1].compensates_id);
     const balance=await db.query('SELECT SUM(delta)::text AS balance FROM inventory_events WHERE source=$1',['monet']);assert.equal(balance.rows[0].balance,'0.000000');
+    const other=new pg.Client({connectionString:url}); await other.connect();
+    try {
+      const competing=async client=>{await client.query('BEGIN');try{await client.query("SELECT pg_advisory_xact_lock(hashtext('dali.household.write'),0)");await processPurchasePage(client,{items:[],snapshotWatermark:'watermark',nextCursor:'c5',hasMore:false},'c4');await client.query('COMMIT');return 'ok';}catch{await client.query('ROLLBACK');return 'conflict';}};
+      const outcomes=await Promise.all([competing(db),competing(other)]); assert.deepEqual(outcomes.sort(),['conflict','ok']);
+    } finally {await other.end();}
   } finally {await db.end();await pool.end();}
 });
