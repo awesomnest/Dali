@@ -25,7 +25,7 @@ export class MonetCatalogueController {
     });
   }
   @Get('review') @ApiOperation({summary:'List MONET catalogue products for local mapping'})
-  @ApiOkResponse({schema:{type:'array',items:{type:'object',properties:{productId:{type:'string',format:'uuid'},updatedAt:{type:'string',format:'date-time'},data:{type:'object'},ingredientId:{type:'string',format:'uuid',nullable:true},variantId:{type:'string',format:'uuid',nullable:true}}}}})
+  @ApiOkResponse({schema:{type:'array',items:{type:'object',properties:{productId:{type:'string',format:'uuid'},updatedAt:{type:'string',format:'date-time'},data:{type:'object'},ingredientId:{type:'string',format:'uuid',nullable:true},variantId:{type:'string',format:'uuid',nullable:true},recoveryPending:{type:'boolean',description:'Not seen in a post-recovery snapshot'}}}}})
   async review(@Req() req:Request) {const user=await session(req);if(user.role!=='ADMIN') throw new ForbiddenException();return catalogueReview();}
   @Post(':productId/confirm') @ApiHeader({name:'X-CSRF-Token',required:true})
   @ApiBody({schema:{type:'object',additionalProperties:false,required:['ingredientId','variantId','confirmed'],properties:{ingredientId:{type:'string',format:'uuid'},variantId:{type:'string',format:'uuid',nullable:true},confirmed:{type:'boolean',enum:[true]}}}})

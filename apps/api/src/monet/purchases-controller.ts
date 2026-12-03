@@ -25,7 +25,7 @@ export class MonetPurchasesController {
     });
   }
   @Get('review') @ApiOperation({summary:'Review MONET purchase lines requiring a mapping or correction'})
-  @ApiOkResponse({schema:{type:'array',items:{type:'object',properties:{lineId:{type:'string',format:'uuid'},version:{type:'integer'},productId:{type:'string',nullable:true},variantId:{type:'string',nullable:true},quantity:{type:'string',nullable:true},unit:{type:'string',nullable:true},purchaseDate:{type:'string',nullable:true},merchantLabel:{type:'string',nullable:true},suggestedIngredientId:{type:'string',format:'uuid',nullable:true},reason:{type:'string'}}}}})
+  @ApiOkResponse({schema:{type:'array',items:{type:'object',properties:{lineId:{type:'string',format:'uuid'},version:{type:'integer'},productId:{type:'string',nullable:true},variantId:{type:'string',nullable:true},quantity:{type:'string',nullable:true},unit:{type:'string',nullable:true},purchaseDate:{type:'string',nullable:true},merchantLabel:{type:'string',nullable:true},suggestedIngredientId:{type:'string',format:'uuid',nullable:true},recoveryPending:{type:'boolean',description:'Not seen in a post-recovery snapshot'},reason:{type:'string'}}}}})
   async review(@Req() req:Request) { const user=await session(req); if(user.role!=='ADMIN') throw new ForbiddenException(); return purchaseReviews(); }
   @Post('review/:lineId/confirm') @ApiHeader({name:'X-CSRF-Token',required:true})
   @ApiBody({schema:{type:'object',additionalProperties:false,required:['ingredientId','variantId','location'],properties:{ingredientId:{type:'string',format:'uuid'},variantId:{type:'string',format:'uuid',nullable:true},location:{type:'string'}}}})
