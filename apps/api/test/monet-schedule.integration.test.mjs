@@ -9,6 +9,7 @@ test('scheduled MONET sync is opt-in, serialized, audited and cancelled before c
  const {pool}=await import('../dist/auth.js');
  const {saveMonetConnection}=await import('../dist/monet-client.js');
  const {scheduledTick,writeSchedule,readSchedule}=await import('../dist/monet/schedule.js');
+ const {restartFeeds}=await import('../dist/monet/recovery.js');
  const actor=randomUUID();
  const transaction=async fn=>{const db=await pool.connect();try{await db.query('BEGIN');const value=await fn(db);await db.query('COMMIT');return value;}catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}};
  const empty={items:[],snapshotWatermark:'watermark',nextCursor:'cursor',hasMore:false};
@@ -29,6 +30,12 @@ test('scheduled MONET sync is opt-in, serialized, audited and cancelled before c
   assert.equal(await scheduledTick(async()=>empty),true);
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM monet_sync_cursors')).rows[0].n,2);
   assert.equal((await pool.query("SELECT count(*)::int AS n FROM audit_events WHERE action IN ('monet.catalogue.scheduled','monet.purchases.scheduled')")).rows[0].n,2);
+  await transaction(db=>writeSchedule(db,actor,{enabled:true,intervalMinutes:15}));
+  let releaseReset,startedReset;const waitingReset=new Promise(resolve=>{releaseReset=resolve;});const enteredReset=new Promise(resolve=>{startedReset=resolve;});
+  const stale=scheduledTick(async()=>{startedReset();await waitingReset;return empty;});await enteredReset;
+  await transaction(async db=>{await db.query("SELECT pg_advisory_xact_lock(hashtext('dali.household.write'),0)");await restartFeeds(db);});
+  releaseReset();assert.equal(await stale,false);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM monet_sync_cursors')).rows[0].n,0);
   await saveMonetConnection(null,actor);assert.equal((await readSchedule()).enabled,false);
  } finally {await pool.end();}
 });
