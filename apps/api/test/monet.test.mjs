@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { monetOrigin, PINNED_MONET_REVISION } from '../dist/monet-policy.js';
+import { monetOrigin, PINNED_MONET_REVISION, selectMonetAddress } from '../dist/monet-policy.js';
 
 test('MONET URL policy accepts HTTPS and explicitly approved local origins only', () => {
   assert.equal(monetOrigin('https://monet.example.invalid/'), 'https://monet.example.invalid');
@@ -9,4 +9,12 @@ test('MONET URL policy accepts HTTPS and explicitly approved local origins only'
     assert.throws(() => monetOrigin(candidate));
   }
   assert.match(PINNED_MONET_REVISION, /^[a-f0-9]{40}$/);
+});
+
+test('MONET pins safe IPv4 when a public host also publishes IPv6', () => {
+  const addresses=[{address:'2606:4700:3035::ac43:9725',family:6},{address:'104.21.72.137',family:4}];
+  assert.equal(selectMonetAddress(addresses,'https:',false).address,'104.21.72.137');
+  assert.throws(()=>selectMonetAddress([{address:'169.254.169.254',family:4},...addresses],'https:',false));
+  assert.throws(()=>selectMonetAddress([{address:'104.21.72.137',family:4}],'http:',true));
+  assert.equal(selectMonetAddress([{address:'192.168.1.5',family:4}],'http:',true).address,'192.168.1.5');
 });

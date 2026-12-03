@@ -4,6 +4,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { pool } from './auth.js';
 import { PrivacyService } from './privacy/service.js';
+import { selectMonetAddress } from './monet-policy.js';
 
 export type Connection = {origin:string; secret:string; approveLocal:boolean};
 const active = new Set<AbortController>();
@@ -44,18 +45,10 @@ export async function monetRequest(connection:Connection, path:string):Promise<u
   if (target.origin !== connection.origin || !target.pathname.startsWith('/api/v1/service/food/')) throw new Error('MONET request rejected');
   const host=target.hostname.replace(/^\[|\]$/g,'');
   const addresses = isIP(host) ? [{address:host,family:isIP(host)}] : await lookup(host,{all:true,verbatim:true});
-  const safe = (address:string) => {
-    if (address === '::1') return connection.approveLocal;
-    if (isIP(address)!==4) return false;
-    const [a,b]=address.split('.').map(Number);
-    const privateAddress=a===10 || a===127 || a===0 || a>=224 || (a===169&&b===254) || (a===172&&b>=16&&b<=31) || (a===192&&b===168) || (a===100&&b>=64&&b<=127);
-    return (target.protocol === 'https:' && !privateAddress) || (connection.approveLocal && privateAddress && a!==0 && a<224 && !(a===169&&b===254) && !(a===100&&b>=64&&b<=127));
-  };
-  if (!addresses.length || addresses.some(a=>!safe(a.address))) throw new Error('MONET destination rejected');
+  const chosen=selectMonetAddress(addresses,target.protocol,connection.approveLocal);
   const fresh=await getMonetConnection();
   const allowed=(await privacy.listConsents()).find(item=>item.scope==='monet')?.enabled;
   if (!allowed || !fresh || fresh.secret!==connection.secret || fresh.origin!==connection.origin || fresh.approveLocal!==connection.approveLocal) throw new Error('MONET disconnected');
-  const chosen=addresses[0];
   const controller=new AbortController();active.add(controller);
   return new Promise((resolve,reject)=>{
     const req=(target.protocol==='https:' ? https : http).request(target,{method:'GET',headers:{authorization:`Bearer ${connection.secret}`,accept:'application/json'},timeout:5000,signal:controller.signal,lookup:(_host,_options,callback)=>callback(null,chosen.address,chosen.family)},res=>{
