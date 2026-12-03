@@ -26,6 +26,7 @@ try {
   await client.query('GRANT DELETE ON TABLE monet_sync_cursors TO dali_runtime');
   await client.query('GRANT SELECT, UPDATE (generation) ON TABLE monet_recovery_state TO dali_runtime');
   await client.query('GRANT SELECT, UPDATE ON TABLE monet_schedule TO dali_runtime');
+  await client.query('GRANT SELECT, INSERT ON TABLE monet_purchase_links TO dali_runtime');
   await client.query('GRANT SELECT, INSERT ON TABLE auth_sessions TO dali_runtime');
   await client.query('GRANT UPDATE (consumed_at, revoked_at) ON TABLE auth_sessions TO dali_runtime');
   await client.query('GRANT INSERT ON TABLE audit_events TO dali_runtime');
