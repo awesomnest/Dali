@@ -32,3 +32,13 @@ INVENTORY_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/inventory.int
 RECIPE_TEST_OWNER_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_recipe_test" \
 RECIPE_TEST_RUNTIME_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_recipe_test" \
 RECIPE_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/recipes.integration.test.mjs
+
+# Exercise purchase feed staging on its own disposable migrated database.
+export DATABASE_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_monet_test"
+npm run migrate --workspace @dali/api
+node deploy/postgres/grant-runtime.mjs
+MONET_PURCHASE_TEST_URL="$DATABASE_URL" REDIS_URL="$CI_REDIS_URL" PRIVACY_ENCRYPTION_KEY=BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc= node --test apps/api/test/monet-purchases.integration.test.mjs
+export DATABASE_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_monet_bind_test"
+npm run migrate --workspace @dali/api
+node deploy/postgres/grant-runtime.mjs
+MONET_BIND_TEST_URL="$DATABASE_URL" node --test apps/api/test/monet-origin.integration.test.mjs

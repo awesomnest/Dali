@@ -52,6 +52,8 @@ test('admin configures MONET, grants consent, and sees revoked access in both lo
     if (path === '/api/privacy/consents/monet') { consent = request.postDataJSON().enabled; return route.fulfill({json:{ok:true}}); }
     if (path === '/api/monet/connection') { state = 'configured'; return route.fulfill({json:{ok:true}}); }
     if (path === '/api/monet/test') return route.fulfill({json:{state:'revoked'}});
+    if (path === '/api/monet/sync') return route.fulfill({json:{count:1,hasMore:true}});
+    if (path === '/api/monet/review' || path === '/api/catalogue/ingredients' || path === '/api/inventory/options') return route.fulfill({json:[]});
     if (path === '/api/monet/disconnect') { state = 'disconnected'; return route.fulfill({json:{ok:true}}); }
     throw new Error(`Unexpected request: ${path}`);
   });
@@ -65,6 +67,8 @@ test('admin configures MONET, grants consent, and sees revoked access in both lo
   await panel.getByLabel('Read-only service token').fill('synthetic-service-token');
   await panel.getByRole('button',{name:'Save connection'}).press('Enter');
   await expect(panel.getByLabel('Read-only service token')).toHaveValue('');
+  await panel.getByRole('button',{name:'Sync purchases'}).press('Enter');
+  await expect(panel.getByText('Purchase page processed. Sync again to load more.')).toBeVisible();
   await panel.getByRole('button',{name:'Test connection'}).press('Enter');
   await expect(panel.getByText('Access revoked')).toBeVisible();
   await page.locator('header').getByLabel('Language').selectOption('sk');

@@ -7,6 +7,7 @@ All notable changes are documented here following Keep a Changelog. No applicati
 - Add E0.1 Vue shell, database roles and initial migration, admin bootstrap, authenticated queue, and Compose deployment scaffolding. Deployment gate remains open pending full verification.
 
 ### Added
+- Add opt-in MONET v1 connection setup, purchase review with compensating inventory entries, and on-demand food prices and offers. Live compatibility and automatic synchronization remain in progress.
 - Add a disabled MONET price assessment boundary and strict offer projection; unsupported history and coverage remain unknown.
 - Record M2 maintainer approval and pin the MONET 0.4.0 contract audit; expose disabled connector status and conservative synthetic food-line reconciliation while scoped service access is unavailable.
 - Add a bilingual recipe library with versioned editing, reviewed imports, shareable exports, portion scaling, and personal display preferences.

@@ -41,13 +41,15 @@ async function loadReview() {
 async function act(action: 'save' | 'test' | 'disconnect' | 'sync') {
   busy.value = true; notice.value = '';
   try {
+    let more = false;
     if (action === 'save') await authenticatedWrite('monet/connection', 'PUT', {origin:origin.value,secret:secret.value,approveLocal:approveLocal.value});
     else if (action === 'test') {
       const result = await authenticatedWrite<{state: string}>('monet/test', 'POST', {});
       testState.value = result.state;
-    } else await authenticatedWrite(`monet/${action}`, 'POST', {});
+    } else if (action === 'sync') { const result = await authenticatedWrite<{hasMore: boolean}>('monet/sync', 'POST', {}); more = result.hasMore === true; }
+    else await authenticatedWrite(`monet/${action}`, 'POST', {});
     secret.value = '';
-    notice.value = action === 'save' ? t.value.saved : action === 'test' ? (testState.value === 'connected' ? t.value.tested : testState.value === 'revoked' ? t.value.revoked : t.value.testFailed) : action === 'disconnect' ? t.value.disconnectedNotice : t.value.synced;
+    notice.value = action === 'save' ? t.value.saved : action === 'test' ? (testState.value === 'connected' ? t.value.tested : testState.value === 'revoked' ? t.value.revoked : t.value.testFailed) : action === 'disconnect' ? t.value.disconnectedNotice : more ? t.value.syncMore : t.value.synced;
     await load();
     if (action === 'disconnect') reviews.value = [];
     else if (action === 'sync') await loadReview();

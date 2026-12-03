@@ -1,5 +1,7 @@
-# MONET setup status
+# MONET connection setup
 
-DALI does not accept a MONET credential at the pinned MONET revision `a127ba4d47def1d58e4bb43ee2ea31267581ace9`. Its available bearer tokens are user sessions with broad finance access. The DALI admin connection panel reports all capabilities unavailable, and the price assessment endpoint returns unknown. No MONET network traffic, scheduled job, or historical price storage is enabled.
+MONET's food service is disabled by default. On MONET, apply its migrations, enable `DALI_FOOD_SERVICE_ENABLED`, explicitly approve food categories, and issue a dedicated `food.read` service credential using its administrator API. The single scope grants all food capabilities. MONET returns the credential once.
 
-When MONET publishes a revocable scoped food service API, review its generated `/api/v1/openapi.json`, exercise a supported instance, and verify food-only projection, stable cursors and tombstones, offer pagination and coverage. Only then enable admin configuration and encrypted credentials under the endpoint policy and run live reconciliation/ledger tests. DALI's local catalogue, inventory and recipes operate independently.
+In DALI, an administrator enables MONET consent, enters the MONET origin and credential in the connection panel, and tests the connection. HTTPS is required except for an explicitly approved local HTTP endpoint. Never use a user token. Configuration is encrypted in DALI. The current sync button processes one purchase page per press and sends all lines to review. Price and offer queries read on demand. No local price history is maintained.
+
+This implementation remains in progress: catalogue import, automated scheduling and cursor rebootstrap are not yet available. Do not point an existing cursor at a different MONET instance. Live MONET/OpenAPI and cross-process disconnect tests remain outstanding.
