@@ -129,6 +129,7 @@ export class CatalogueController {
     await db.query(`UPDATE catalogue_ingredients SET data=jsonb_set(jsonb_set(data,'{aliasesEn}',COALESCE(data->'aliasesEn','[]') || $2::jsonb),'{aliasesSk}',COALESCE(data->'aliasesSk','[]') || $3::jsonb) WHERE id=$1`,[target,JSON.stringify([data.nameEn,...data.aliasesEn as string[]]),JSON.stringify([data.nameSk,...data.aliasesSk as string[]])]);
     await db.query('UPDATE catalogue_variants SET ingredient_id=$1,data=jsonb_set(data,\'{ingredientId}\',to_jsonb($1::uuid::text)) WHERE ingredient_id=$2',[target,source]);
     await db.query('UPDATE catalogue_candidates SET ingredient_id=$1,data=jsonb_set(data,\'{ingredientId}\',to_jsonb($1::uuid::text)) WHERE ingredient_id=$2',[target,source]);
+    await db.query('UPDATE monet_catalogue_products SET ingredient_id=$1 WHERE ingredient_id=$2',[target,source]);
     await db.query(`UPDATE catalogue_ingredients SET data=jsonb_set(data,'{substitutions}',(SELECT COALESCE(jsonb_agg(CASE WHEN entry.value = $2::text THEN $1::text ELSE entry.value END ORDER BY entry.ordinality),'[]'::jsonb) FROM jsonb_array_elements_text(data->'substitutions') WITH ORDINALITY AS entry(value,ordinality))) WHERE id <> $2::uuid AND data->'substitutions' ? $2::text`, [target,source]);
     await db.query('UPDATE catalogue_ingredients SET merged_into=$1 WHERE id=$2',[target,source]);
     return {sourceId:source,targetId:target};

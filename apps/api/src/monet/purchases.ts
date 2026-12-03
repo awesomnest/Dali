@@ -44,7 +44,7 @@ export async function processPurchasePage(db:Db,input:unknown,expectedCursor:str
   return {count:page.items.length,hasMore:page.hasMore};
 }
 export async function purchaseReviews() {
-  return (await pool.query(`SELECT line_id AS "lineId",line_version AS version,data->>'productId' AS "productId",data->>'variantId' AS "variantId",data->>'quantity' AS quantity,data->>'unit' AS unit,data->>'purchaseDate' AS "purchaseDate",data->>'merchantLabel' AS "merchantLabel",data->>'deleted' AS deleted,CASE WHEN applied_version IS NULL THEN 'unmapped' WHEN data->>'deleted'='true' THEN 'deleted' ELSE 'corrected' END AS reason FROM monet_purchase_reviews WHERE applied_version IS DISTINCT FROM line_version AND NOT (applied_version IS NULL AND data->>'deleted'='true') ORDER BY updated_at,line_id`)).rows;
+  return (await pool.query(`SELECT line_id AS "lineId",line_version AS version,data->>'productId' AS "productId",data->>'variantId' AS "variantId",data->>'quantity' AS quantity,data->>'unit' AS unit,data->>'purchaseDate' AS "purchaseDate",data->>'merchantLabel' AS "merchantLabel",data->>'deleted' AS deleted,(SELECT c.ingredient_id FROM monet_catalogue_products c WHERE c.product_id=(r.data->>'productId')::uuid AND c.data->>'deleted'='false') AS "suggestedIngredientId",CASE WHEN applied_version IS NULL THEN 'unmapped' WHEN data->>'deleted'='true' THEN 'deleted' ELSE 'corrected' END AS reason FROM monet_purchase_reviews r WHERE applied_version IS DISTINCT FROM line_version AND NOT (applied_version IS NULL AND data->>'deleted'='true') ORDER BY updated_at,line_id`)).rows;
 }
 export async function confirmPurchase(db:Db,actor:User,lineId:string,input:unknown) {
   const body=object(input,['ingredientId','variantId','location']);

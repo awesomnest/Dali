@@ -16,6 +16,7 @@ import { SettingsController } from './settings/controller.js';
 import { RecipesController } from './recipes/controller.js';
 import { MonetController } from './monet.js';
 import { MonetPurchasesController } from './monet/purchases-controller.js';
+import { MonetCatalogueController } from './monet/catalogue-controller.js';
 import { InventoryController } from './inventory/controller.js';
 import { CatalogueController } from './catalogue/controller.js';
 
@@ -75,7 +76,7 @@ class QueueLifecycle implements OnApplicationShutdown {
   async onApplicationShutdown(): Promise<void> { await Promise.all([queue.close(), pool.end()]); }
 }
 
-@Module({ controllers: [HealthController, AuthController, PrivacyController, HouseholdController, SettingsController, CatalogueController, InventoryController, RecipesController, MonetController, MonetPurchasesController], providers: [QueueLifecycle] })
+@Module({ controllers: [HealthController, AuthController, PrivacyController, HouseholdController, SettingsController, CatalogueController, InventoryController, RecipesController, MonetController, MonetPurchasesController, MonetCatalogueController], providers: [QueueLifecycle] })
 class AppModule {}
 
 async function bootstrap(): Promise<void> {
