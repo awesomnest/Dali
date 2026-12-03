@@ -1,4 +1,4 @@
-export const PINNED_MONET_REVISION = 'a127ba4d47def1d58e4bb43ee2ea31267581ace9';
+export const PINNED_MONET_REVISION = '9ec76e5ca17b2325a9f0d745c24fe267cd4a7dd8';
 
 /** Validate an administrator-supplied origin before any future connector can use it. */
 export function monetOrigin(input: string, approveLocal = false): string {
@@ -7,7 +7,7 @@ export function monetOrigin(input: string, approveLocal = false): string {
   try { url = new URL(input); } catch { throw new RangeError('Invalid MONET origin'); }
   if (url.username || url.password || url.search || url.hash || url.pathname !== '/' || !url.hostname) throw new RangeError('Invalid MONET origin');
   if (url.protocol === 'https:') return url.origin;
-  if (url.protocol === 'http:' && approveLocal && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return url.origin;
+  if (url.protocol === 'http:' && approveLocal) return url.origin;
   throw new RangeError('MONET requires HTTPS or an explicitly approved local origin');
 }
 
