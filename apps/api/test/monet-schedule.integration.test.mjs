@@ -36,6 +36,9 @@ test('scheduled MONET sync is opt-in, serialized, audited and cancelled before c
   await transaction(async db=>{await db.query("SELECT pg_advisory_xact_lock(hashtext('dali.household.write'),0)");await restartFeeds(db);});
   releaseReset();assert.equal(await stale,false);
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM monet_sync_cursors')).rows[0].n,0);
+  await transaction(db=>writeSchedule(db,actor,{enabled:true,intervalMinutes:15}));
+  assert.equal(await scheduledTick(async()=>{throw new Error('simulated unavailable');}),false);
+  assert.equal((await pool.query('SELECT next_run > now() AS delayed FROM monet_schedule WHERE id=true')).rows[0].delayed,true);
   await saveMonetConnection(null,actor);assert.equal((await readSchedule()).enabled,false);
  } finally {await pool.end();}
 });
