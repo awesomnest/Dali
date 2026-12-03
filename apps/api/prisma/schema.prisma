@@ -3,6 +3,7 @@ datasource db {
 }
 
 model User {
+  monetSchedules MonetSchedule[]
   recipeVersions RecipeVersion[]
   recipeViewPreference RecipeViewPreference?
   recipeImports RecipeImportReview[]
@@ -390,4 +391,15 @@ model MonetCatalogueProduct {
   ingredient CatalogueIngredient? @relation(fields: [ingredientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   variant CatalogueVariant? @relation(fields: [variantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   @@map("monet_catalogue_products")
+}
+
+model MonetSchedule {
+  id Boolean @id @default(true)
+  enabled Boolean @default(false)
+  intervalMinutes Int @default(60) @map("interval_minutes")
+  actorId String? @map("actor_id") @db.Uuid
+  actor User? @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  nextRun DateTime @default(now()) @map("next_run") @db.Timestamptz(6)
+  revision Int @default(0)
+  @@map("monet_schedule")
 }

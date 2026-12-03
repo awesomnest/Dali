@@ -33,6 +33,7 @@ export async function saveMonetConnection(value:Connection|null, actor:string):P
       if (bound!==value.origin) throw new Error('MONET source origin cannot be changed');
       if (!await privacy.getCredential('monet-source')) await privacy.setCredential('monet-source',bound,actor);
     }
+    if (!value) await pool.query("UPDATE monet_schedule SET enabled=false,revision=revision+1 WHERE id=true AND enabled");
     await privacy.setCredential('monet',JSON.stringify(value),actor);
     for (const controller of active) controller.abort();
   } finally { try { await lock.query('SELECT pg_advisory_unlock(41923011)'); } finally { lock.release(); } }
