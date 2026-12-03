@@ -78,7 +78,7 @@ class QueueLifecycle implements OnApplicationShutdown, OnModuleInit {
   private timer?: ReturnType<typeof setInterval>;
   private running?: Promise<boolean>;
   onModuleInit(): void {
-    const poll=() => { if (!this.running) { this.running=scheduledTick().finally(()=>{this.running=undefined;}); } };
+    const poll=() => { if (!this.running) { this.running=scheduledTick().catch(()=>false).finally(()=>{this.running=undefined;}); } };
     this.timer=setInterval(poll,60_000); this.timer.unref(); poll();
   }
   async onApplicationShutdown(): Promise<void> { if(this.timer) clearInterval(this.timer); if(this.running) await this.running; await Promise.all([queue.close(), pool.end()]); }
