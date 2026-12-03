@@ -21,7 +21,7 @@ export class MonetController {
     csrf(req);const user=await session(req);if(user.role!=='ADMIN')throw new ForbiddenException();const body=object(input,['origin','secret','approveLocal']);
     if(typeof body.origin!=='string' || typeof body.secret!=='string' || !/^[\x21-\x7e]{16,2048}$/.test(body.secret) || typeof body.approveLocal!=='boolean')throw new HttpException('Invalid connection',400);
     let origin:string;try{origin=monetOrigin(body.origin,body.approveLocal);}catch{throw new HttpException('Invalid MONET origin',400);}
-    await saveMonetConnection({origin,secret:body.secret,approveLocal:body.approveLocal},user.id);return {ok:true};
+    try{await saveMonetConnection({origin,secret:body.secret,approveLocal:body.approveLocal},user.id);}catch(error){if(error instanceof Error && (error.message==='MONET source origin cannot be changed' || error.message==='MONET source identity unknown'))throw new HttpException(error.message,409);throw error;}return {ok:true};
   }
   @Post('disconnect') @ApiHeader({name:'X-CSRF-Token',required:true})
   async disconnect(@Req() req:Request) {csrf(req);const user=await session(req);if(user.role!=='ADMIN')throw new ForbiddenException();await saveMonetConnection(null,user.id);return {ok:true};}

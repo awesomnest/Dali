@@ -12,9 +12,29 @@ export async function getMonetConnection(): Promise<Connection | null> {
   const raw = await privacy.getCredential('monet'); if (!raw) return null;
   try { const data = JSON.parse(raw) as Partial<Connection>; return typeof data.origin === 'string' && typeof data.secret === 'string' && typeof data.approveLocal === 'boolean' ? data as Connection : null; } catch { return null; }
 }
+/** The first configured origin is retained across disconnects to keep cursors and
+ * inventory references bound to one MONET instance. Rotation at that origin is safe.
+ * There is intentionally no automatic reset or cross-instance rebootstrap. */
 export async function saveMonetConnection(value:Connection|null, actor:string):Promise<void> {
-  await privacy.setCredential('monet',JSON.stringify(value),actor);
-  for (const controller of active) controller.abort();
+  const lock=await pool.connect();
+  try {
+    await lock.query('SELECT pg_advisory_lock(41923011)');
+    if (value) {
+      let bound=await privacy.getCredential('monet-source');
+      const existing=await getMonetConnection();
+      if (!bound && existing) bound=existing.origin;
+      if (!bound) {
+        const tables=await lock.query<{cursors:string|null;reviews:string|null}>("SELECT to_regclass('public.monet_sync_cursors')::text AS cursors, to_regclass('public.monet_purchase_reviews')::text AS reviews");
+        if (tables.rows[0].cursors && (await lock.query('SELECT 1 FROM monet_sync_cursors LIMIT 1')).rowCount) throw new Error('MONET source identity unknown');
+        if (tables.rows[0].reviews && (await lock.query('SELECT 1 FROM monet_purchase_reviews LIMIT 1')).rowCount) throw new Error('MONET source identity unknown');
+        bound=value.origin;
+      }
+      if (bound!==value.origin) throw new Error('MONET source origin cannot be changed');
+      if (!await privacy.getCredential('monet-source')) await privacy.setCredential('monet-source',bound,actor);
+    }
+    await privacy.setCredential('monet',JSON.stringify(value),actor);
+    for (const controller of active) controller.abort();
+  } finally { try { await lock.query('SELECT pg_advisory_unlock(41923011)'); } finally { lock.release(); } }
 }
 /** Only pinned DNS addresses are contacted; credentials are never forwarded to redirects. */
 export async function monetRequest(connection:Connection, path:string):Promise<unknown> {
