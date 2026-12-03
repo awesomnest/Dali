@@ -1,10 +1,11 @@
-import { Body, Controller, ForbiddenException, Get, Post, Put, Req, HttpException } from '@nestjs/common';
-import { ApiBody, ApiCookieAuth, ApiHeader, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, ForbiddenException, Get, Post, Put, Req, Query, HttpException } from '@nestjs/common';
+import { ApiBody, ApiCookieAuth, ApiHeader, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { session, csrf, object, type Request } from './auth.js';
 
 import { PINNED_MONET_REVISION, monetOrigin } from './monet-policy.js';
-import { getMonetConnection, saveMonetConnection, monetRequest } from './monet-client.js';
+import { getMonetConnection, saveMonetConnection, monetRequest, getFoodPage } from './monet-client.js';
 import { unavailablePriceAssessment } from './monet-price.js';
+import { readOffers, readPrices } from './monet/live-prices.js';
 
 const status = {
   state: 'unsupported',
@@ -33,12 +34,19 @@ export class MonetController {
     }catch(error){return {state:error instanceof Error && error.message==='MONET access revoked' ? 'revoked' : 'unavailable'};}
   }
   @Get('price-assessment')
-  @ApiOperation({summary:'Report unavailable MONET price assessment until scoped access exists'})
-  @ApiOkResponse({schema:{type:'object',properties:{status:{type:'string',enum:['unknown']},reason:{type:'string'},history:{type:'object',nullable:true},offers:{type:'array',items:{type:'object'}},coverage:{type:'object',nullable:true}}}})
-  async priceAssessment(@Req() req: Request) {
+  @ApiOperation({summary:'Read MONET food prices and offers on demand'})
+  @ApiQuery({name:'productId',required:false,format:'uuid'})
+  @ApiOkResponse({schema:{type:'object',properties:{status:{type:'string',enum:['unknown','observed']},reason:{type:'string'},history:{type:'array',nullable:true,items:{type:'object'}},offers:{type:'array',items:{type:'object'}},coverage:{type:'object',nullable:true}}}})
+  async priceAssessment(@Req() req: Request, @Query('productId') productId?:string) {
     const user = await session(req);
     if (user.role !== 'ADMIN') throw new ForbiddenException();
-    return unavailablePriceAssessment;
+    if (!productId || !(await getMonetConnection())) return {...unavailablePriceAssessment,reason:'MONET is disconnected or no product was selected'};
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(productId)) throw new HttpException('Invalid product ID',400);
+    try {
+      const normalizedId=productId.toLowerCase();
+      const [prices, offers] = await Promise.all([readPrices(getFoodPage,normalizedId),readOffers(getFoodPage)]);
+      return {status:prices.status,history:prices.items,coverage:prices.coverage,offers:offers.filter(offer=>!offer.deleted && offer.productId===normalizedId)};
+    } catch {throw new HttpException('MONET price assessment unavailable',503);}
   }
 
   @Get('status')

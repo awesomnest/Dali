@@ -35,6 +35,7 @@ export async function readPrices(request:FoodRequest,productId:string) {
    let raw:unknown; try {raw=await request('prices',next,productId);} catch(e) {if(e instanceof Error && e.message==='MONET price snapshot changed') {restart=true; break;} throw e;}
    const p=page(raw,true); if(watermark!==null&&watermark!==p.watermark) throw new RangeError('MONET price snapshot changed'); watermark=p.watermark;
    items.push(...p.items.map(row=>priceRow(row,productId)));
+   if(items.length && items.some(i=>i.coverageCount!==items[0].coverageCount||i.coverageFrom!==items[0].coverageFrom||i.coverageTo!==items[0].coverageTo)) throw new RangeError('Inconsistent MONET coverage');
    if(!p.more) return {status:items.length&&items.every(i=>i.comparability==='comparable'&&i.comparableUnitPrice!==null&&i.unit!==null)?'observed' as const:'unknown' as const,items,coverage:items.length?{count:items[0].coverageCount,from:items[0].coverageFrom,to:items[0].coverageTo}:null};
    if(!p.next||seen.has(p.next)) throw new RangeError('Invalid MONET price cursor'); seen.add(p.next); next=p.next;
   }
