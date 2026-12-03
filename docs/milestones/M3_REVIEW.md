@@ -10,6 +10,6 @@
 | MON-004 | Read prices and offers on demand, preserve coverage and return unknown when evidence is unavailable. | Live service verification and insufficient coverage policy remain open. |
 | MON-005 | Merged source contract and synthetic fixtures pinned to MONET revision 9ec76e5. | Generated OpenAPI and supported running instance still require verification. |
 
-Verification: lint, build, 34 API unit tests, four web unit tests, nine PostgreSQL integration checks, a separate catalogue PostgreSQL test, four mocked MONET browser checks and an 18-test Compose run passed. The Compose run predates the catalogue UI and mapping changes. The first combined database run had a shared-fixture collision; separate databases resolved it. No actual MONET instance or generated OpenAPI has been verified.
+Verification: lint, build, 34 API unit tests, four web unit tests, nine PostgreSQL integration checks, a separate catalogue PostgreSQL test, four mocked MONET browser checks and a 19-test Compose deployment run passed. The first combined database run had a shared-fixture collision; separate databases resolved it. No actual MONET instance or generated OpenAPI has been verified.
 
 M3 is not complete. Do not approve the gate until remaining acceptance evidence and checks are reviewed. M4 remains gated on a separate maintainer decision.
