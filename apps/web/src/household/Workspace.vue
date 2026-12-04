@@ -19,6 +19,8 @@ import MonetConnection from '../monet/Connection.vue';
 import { monetMessages } from '../monet/messages';
 import Planner from '../plans/Planner.vue';
 import { planMessages } from '../plans/messages';
+import Preparation from '../preparation/Preparation.vue';
+import { preparationMessages } from '../preparation/messages';
 
 const props = defineProps<{ locale: Locale; user: User }>();
 const emit = defineEmits<{ accountChanged: [account: Account, passwordChanged: boolean] }>();
@@ -32,6 +34,7 @@ const showInventory = ref(false);
 const showRecipes = ref(false);
 const showMonet = ref(false);
 const showPlanner = ref(false);
+const showPreparation = ref(false);
 const members = ref<Member[]>([]);
 const accounts = ref<Account[]>([]);
 const name = ref('');
@@ -101,6 +104,7 @@ function saveAccount(account: Account, passwordChanged: boolean) {
         <button type="button" :aria-expanded="showInventory" :aria-controls="showInventory ? 'inventory-panel' : undefined" @click="showInventory = !showInventory">{{ inventoryMessages[locale][showInventory ? 'close' : 'open'] }}</button>
       <button type="button" :aria-expanded="showRecipes" :aria-controls="showRecipes ? 'recipes-panel' : undefined" @click="showRecipes = !showRecipes">{{ recipeMessages[locale][showRecipes ? 'close' : 'open'] }}</button>
       <button type="button" :aria-expanded="showPlanner" :aria-controls="showPlanner ? 'planner-panel' : undefined" @click="showPlanner = !showPlanner">{{ planMessages[locale][showPlanner ? 'close' : 'open'] }}</button>
+      <button type="button" :aria-expanded="showPreparation" :aria-controls="showPreparation ? 'preparation-panel' : undefined" @click="showPreparation = !showPreparation">{{ preparationMessages[locale][showPreparation ? 'close' : 'open'] }}</button>
       <button v-if="admin" type="button" :aria-expanded="showMonet" :aria-controls="showMonet ? 'monet-panel' : undefined" @click="showMonet = !showMonet">{{ monetMessages[locale][showMonet ? 'close' : 'open'] }}</button>
       </nav>
       <section id="household-settings" class="household-panel" aria-labelledby="settings-title">
@@ -119,6 +123,7 @@ function saveAccount(account: Account, passwordChanged: boolean) {
       <Recipes v-if="showRecipes" :locale="locale" />
       <MonetConnection v-if="admin && showMonet" :locale="locale" />
       <Planner v-if="showPlanner" :locale="locale" :members="members" />
+      <Preparation v-if="showPreparation" :locale="locale" :members="members" />
       <Members :locale="locale" :admin="admin" :members="members" :accounts="accounts" @saved="saveMember" />
       <Accounts v-if="admin" :locale="locale" :accounts="accounts" @saved="saveAccount" />
       <Attendance :locale="locale" :members="members" />
