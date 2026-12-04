@@ -5,6 +5,7 @@ Read [README](README.md), [requirements](docs/REQUIREMENTS.md), [roadmap](docs/R
 ## Mandatory rules
 
 - Follow milestone order; one implementation epic per topic branch/PR. Never push directly to main. Do not implement stretch goals prematurely. Keep changes scoped; clarify conflicting requirements or record a proposed ADR for review.
+- For every PR targeting main, bump the shared version and follow [versioning rules](docs/VERSIONING.md); obtain maintainer confirmation for a major bump when its scope is uncertain.
 - Use TDD where practical; each requirement ID must map to acceptance tests and traceability evidence. Update docs, OpenAPI, migrations, tests and changelog in the same PR; no placeholders as completed features. Review every milestone before the next.
 - Preserve independent operation: no mandatory MONET, calendar, internet, cloud or AI. No direct MONET DB access. No independent historical price tracking or receipt scanner.
 - Enforce RBAC and privacy in server logic, not prompts or UI. Treat imports and AI outputs as untrusted. Never log or commit secrets, real household data, receipts, calendar contents, backups, personal samples or .env. Use synthetic fixtures. Credentials never enter AI context.
