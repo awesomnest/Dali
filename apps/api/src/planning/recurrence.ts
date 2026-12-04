@@ -2,7 +2,7 @@
 export type Recurrence = {
   id:string; kind:'dish'|'purchase'; targetId:string; mealTypeId:string|null;
   anchorDate:string; intervalWeeks:number; weekdays:number[]; months:number[];
-  defaultPortions:string; priority:'required'|'preferred';
+  defaultPortions:string; priority:'required'|'preferred'; confirmation?:'required'|'optional';
   exceptions:{date:string;skip:boolean;portions?:string}[];
 };
 export type MealForConflicts = {date:string|null;mealTypeId:string|null;recipeId:string|null;kind:'scheduled'|'flexible';used?:boolean};
@@ -41,12 +41,14 @@ export function validateRecurrences(value:unknown):Recurrence[] {
   if (!Array.isArray(value) || value.length>100) throw new RangeError('Invalid recurrence list');
   const ids=new Set<string>();
   return value.map(value=>{
-    const r=record(value,['id','kind','targetId','mealTypeId','anchorDate','intervalWeeks','weekdays','months','defaultPortions','priority','exceptions']);
+    const r=record(value,['id','kind','targetId','mealTypeId','anchorDate','intervalWeeks','weekdays','months','defaultPortions','priority','confirmation','exceptions']);
     const id=identifier(r.id), targetId=identifier(r.targetId), mealTypeId=r.mealTypeId===null?null:identifier(r.mealTypeId);
     if (ids.has(id)) throw new RangeError('Duplicate recurrence'); ids.add(id);
     if ((r.kind!=='dish'&&r.kind!=='purchase') || (r.kind==='dish'&&mealTypeId===null) || (r.kind==='purchase'&&mealTypeId!==null)) throw new RangeError('Invalid recurrence kind');
     if (typeof r.intervalWeeks!=='number' || !Number.isInteger(r.intervalWeeks) || r.intervalWeeks<1 || r.intervalWeeks>52) throw new RangeError('Invalid interval');
     if (r.priority!=='required'&&r.priority!=='preferred') throw new RangeError('Invalid priority');
+    if (r.kind==='dish'&&r.confirmation!==undefined) throw new RangeError('Confirmation only applies to purchases');
+    if (r.kind==='purchase'&&r.confirmation!==undefined&&r.confirmation!=='required'&&r.confirmation!=='optional') throw new RangeError('Invalid purchase confirmation');
     if (!Array.isArray(r.exceptions)||r.exceptions.length>366) throw new RangeError('Invalid exceptions');
     const dates=new Set<string>();
     const exceptions=r.exceptions.map(value=>{
@@ -54,18 +56,18 @@ export function validateRecurrences(value:unknown):Recurrence[] {
       if (dates.has(date) || typeof x.skip!=='boolean' || (x.skip && x.portions!==undefined)) throw new RangeError('Invalid exception');
       dates.add(date); return x.portions===undefined?{date,skip:x.skip}:{date,skip:x.skip,portions:quantity(x.portions)};
     });
-    return {id,kind:r.kind,targetId,mealTypeId,anchorDate:dateValue(r.anchorDate).text,intervalWeeks:r.intervalWeeks,weekdays:integers(r.weekdays,0,6,true),months:integers(r.months,1,12,false),defaultPortions:quantity(r.defaultPortions),priority:r.priority,exceptions};
+    return {id,kind:r.kind,targetId,mealTypeId,anchorDate:dateValue(r.anchorDate).text,intervalWeeks:r.intervalWeeks,weekdays:integers(r.weekdays,0,6,true),months:integers(r.months,1,12,false),defaultPortions:quantity(r.defaultPortions),priority:r.priority,...(r.kind==='purchase'?{confirmation:(r.confirmation??'required') as 'required'|'optional'}:{}),exceptions};
   });
 }
 /** Resolve one date without changing rule defaults. */
-export function occurrence(rule:Recurrence,date:string):{date:string;portions:string;ruleId:string;kind:Recurrence['kind'];targetId:string;mealTypeId:string|null;priority:Recurrence['priority']}|null {
+export function occurrence(rule:Recurrence,date:string):{date:string;portions:string;ruleId:string;kind:Recurrence['kind'];targetId:string;mealTypeId:string|null;priority:Recurrence['priority'];confirmation?:'required'|'optional'}|null {
   const selected=dateValue(date), anchor=dateValue(rule.anchorDate);
   if (selected.epoch<anchor.epoch) return null;
   const day=new Date(selected.epoch).getUTCDay(), anchorDay=new Date(anchor.epoch).getUTCDay();
   const weeks=Math.floor((selected.epoch-(anchor.epoch-anchorDay*dayMs))/(7*dayMs));
   if (weeks%rule.intervalWeeks!==0 || !rule.weekdays.includes(day) || (rule.months.length && !rule.months.includes(new Date(selected.epoch).getUTCMonth()+1))) return null;
   const exception=rule.exceptions.find(x=>x.date===date); if (exception?.skip) return null;
-  return {date,portions:exception?.portions ?? rule.defaultPortions,ruleId:rule.id,kind:rule.kind,targetId:rule.targetId,mealTypeId:rule.mealTypeId,priority:rule.priority};
+  return {date,portions:exception?.portions ?? rule.defaultPortions,ruleId:rule.id,kind:rule.kind,targetId:rule.targetId,mealTypeId:rule.mealTypeId,priority:rule.priority,...(rule.kind==='purchase'?{confirmation:rule.confirmation??'required'}:{})};
 }
 /** Flexible choices are suggestions until usage is explicitly confirmed. */
 export function evaluateConflicts(rules:Recurrence[],meals:MealForConflicts[],startDate:string,endDate:string,repetition:RepetitionRule[]):PlanConflict[] {

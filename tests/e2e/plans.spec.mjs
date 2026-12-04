@@ -14,7 +14,7 @@ async function open(page,role='ADULT') {
     if(path==='/api/household')return route.fulfill({json:{name:'Synthetic household'}});
     if(path==='/api/household/members')return route.fulfill({json:[{id:'66666666-6666-4666-8666-666666666666',name:'Alex',ageGroup:'adult',portionEquivalent:'1',mealParticipation:[],dietaryConstraints:[],dietaryPreferences:[]}]});
     if(path==='/api/household/accounts')return route.fulfill({json:[]});
-    if(path==='/api/catalogue/products')return route.fulfill({json:[]});
+    if(path==='/api/catalogue/products')return route.fulfill({json:[{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'Milk',brand:'Synthetic'}]});
     if(path==='/api/recipes')return route.fulfill({json:[{id:recipeId,state:'accepted',version:1,data:{title:'Pasta',translations:{}}}]});
     if(path==='/api/plans/meal-types')return route.fulfill({json:{revision:1,types:[{id:typeId,name:'Brunch',mode:'scheduled'},{id:'77777777-7777-4777-8777-777777777777',name:'Snacks',mode:'flexible'},{id:'88888888-8888-4888-8888-888888888888',name:'Staples',mode:'staples'},{id:'99999999-9999-4999-8999-999999999999',name:'Disabled',mode:'disabled'}]}});
     if(path==='/api/plans'&&method==='GET')return route.fulfill({json:[plan]});
@@ -68,3 +68,16 @@ test('adults edit and reorder a flexible plan, comment, and see approval conflic
 });
 
 test('child sessions do not expose or request plans',async({page})=>{const calls=await open(page,'CHILD');await expect(page.getByRole('button',{name:'Open meal planner'})).toHaveCount(0);expect(calls.some(c=>c.path.startsWith('/api/plans'))).toBe(false);});
+
+
+test('purchase recurrence confirmation is editable by keyboard in both locales',async({page})=>{
+ const calls=await open(page);await page.getByRole('button',{name:'Open meal planner'}).press('Enter');
+ const panel=page.getByRole('region',{name:'Meal planner',exact:true}).first();await panel.getByRole('button',{name:/View plan:/}).press('Enter');
+ await panel.getByRole('button',{name:'Add recurrence'}).press('Enter');await panel.getByLabel('Recurring item').selectOption('purchase');
+ await panel.getByLabel('Recipe or product ID').selectOption({label:'Milk · Synthetic'});await panel.getByLabel('Tuesday').last().check();
+ await panel.getByLabel('Purchase confirmation').selectOption('optional');await panel.getByRole('button',{name:'Save plan'}).press('Enter');
+ await expect(panel.getByText('Plan saved.')).toBeVisible();const save=calls.find(c=>c.method==='PUT'&&c.path===`/api/plans/${planId}`);
+ expect(save.body.data.recurrences[0].confirmation).toBe('optional');
+ await page.locator('header').getByLabel('Language').selectOption('sk');await expect(page.getByLabel('Potvrdenie nákupu')).toHaveValue('optional');
+ await expect(page.getByText('Voliteľný nákup možno vynechať. Zásoby sa zmenia až po potvrdení skutočného nákupu.')).toBeVisible();
+});

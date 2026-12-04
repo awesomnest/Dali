@@ -4,7 +4,7 @@ export type Mode = 'scheduled' | 'flexible' | 'staples' | 'disabled';
 export interface MealType {id:string;name:string;mode:Mode}
 export interface Attendance {memberIds:string[];guests:{name:string;portionEquivalent:string}[];eatingOut:boolean;memberStatuses?:{memberId:string;status:'present'|'absent'|'eating_out'}[]}
 export interface Meal {id:string;mealTypeId:string;kind:'scheduled'|'flexible';date:string|null;used?:boolean;recipeId:string|null;recipeVersion:number|null;portions:string;note:string;attendance?:Attendance}
-export interface Recurrence {id:string;kind:'dish'|'purchase';targetId:string;mealTypeId:string|null;anchorDate:string;intervalWeeks:number;weekdays:number[];months:number[];defaultPortions:string;priority:'required'|'preferred';exceptions:{date:string;skip:boolean;portions?:string}[]}
+export interface Recurrence {id:string;kind:'dish'|'purchase';targetId:string;mealTypeId:string|null;anchorDate:string;intervalWeeks:number;weekdays:number[];months:number[];defaultPortions:string;priority:'required'|'preferred';confirmation?:'required'|'optional';exceptions:{date:string;skip:boolean;portions?:string}[]}
 export interface PlanData {startDate:string;endDate:string;mode:Mode;shoppingDays:number[];weeklyShoppingOverrides?:{weekStart:string;shoppingDays:number[]}[];meals:Meal[];recurrences?:Recurrence[]}
 export interface Plan {id:string;revision:number;approvedRevision:number|null;needsRevalidation?:boolean;data:PlanData;updatedAt:string;updatedBy:string;history?:{revision:number;actorId:string;createdAt:string;data:PlanData}[]}
 export interface Comment {id:string;actorId:string;text:string;createdAt:string}
