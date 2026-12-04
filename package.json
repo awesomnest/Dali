@@ -15,7 +15,8 @@
     "check:evidence": "node scripts/check-evidence.mjs",
     "security:audit": "npm audit --audit-level=high",
     "test:e2e": "playwright test tests/e2e",
-    "test:deployment": "sh scripts/compose-smoke.sh"
+    "test:deployment": "sh scripts/compose-smoke.sh",
+    "check:version": "node scripts/check-version.mjs"
   },
   "engines": {
     "node": "^26.14.0"
@@ -34,5 +35,6 @@
     "@prisma/config": {
       "effect": "3.22.6"
     }
-  }
+  },
+  "version": "0.0.1"
 }

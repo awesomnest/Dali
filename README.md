@@ -25,3 +25,5 @@ Use quick or comprehensive setup to configure preferences while connected to the
 - [Contribution guide](CONTRIBUTING.md) and [agent instructions](AGENTS.md)
 
 License: AGPL-3.0-only. See [LICENSE](LICENSE).
+
+See the [changelog](CHANGELOG.md) for user-facing changes and [versioning rules](docs/VERSIONING.md) for PR version bumps.
