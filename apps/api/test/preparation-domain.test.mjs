@@ -74,3 +74,10 @@ test('linked meals require unique valid IDs while legacy nodes remain independen
  assert.throws(()=>analyzePreparationGraph([first,{...second,mealId:ids[3]}],[]),/duplicate linked meal/i);
  assert.throws(()=>analyzePreparationGraph([{...first,mealId:'not-a-uuid'}],[]),/linked meal/i);
 });
+
+test('historical completed nodes do not claim a current planned meal',()=>{
+ const completed=node(ids[0],{mealId:ids[3],status:'completed',actualPortions:'2'});
+ const planned=node(ids[1],{mealId:ids[3]});
+ assert.doesNotThrow(()=>analyzePreparationGraph([completed,planned],[]));
+ assert.throws(()=>analyzePreparationGraph([planned,node(ids[2],{mealId:ids[3]})],[]),/duplicate linked meal/i);
+});

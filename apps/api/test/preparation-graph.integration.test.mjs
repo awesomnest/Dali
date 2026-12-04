@@ -133,6 +133,15 @@ test('preparation rebases on approved plan and reservations release safely', { s
     const completedLinked=[{...sameRecipe,mealId,status:'completed',actualPortions:'4'}];
     await owner.query('UPDATE preparation_graphs SET nodes=$2 WHERE id=$1',[linked.data.id,JSON.stringify(completedLinked)]);
     const unlink=await user(`/preparations/${linked.data.id}`,'PUT',{...linkedBody,revision:1,nodes:[{...completedLinked[0],mealId:null}]});assert.equal(unlink.status,409,JSON.stringify(unlink));
+    await owner.query("INSERT INTO recipe_versions(recipe_id,version,data,actor_id) VALUES($1,2,'{}',$2)",[recipeId,adult.id]);
+    const revisedData={...linkedPlan.data.data,meals:linkedPlan.data.data.meals.map(m=>m.id===mealId?{...m,recipeVersion:2}:m)};
+    const revised=await user(`/plans/${linkedPlan.data.id}`,'PUT',{revision:1,data:revisedData});assert.equal(revised.status,200,JSON.stringify(revised));
+    assert.equal((await user(`/plans/${linkedPlan.data.id}/approve`,'POST',{revision:2})).status,201);
+    const newMealNode={...sameRecipe,id:randomUUID(),recipeVersion:2,mealId};
+    const newProject=await user('/preparations','POST',{sourcePlanId:linkedPlan.data.id,sourcePlanRevision:2,nodes:[newMealNode],edges:[]});assert.equal(newProject.status,201,JSON.stringify(newProject));
+    const duplicateCurrent=await user('/preparations','POST',{sourcePlanId:linkedPlan.data.id,sourcePlanRevision:2,nodes:[{...newMealNode,id:randomUUID()}],edges:[]});assert.equal(duplicateCurrent.status,409,JSON.stringify(duplicateCurrent));
+    const staleClaim=await user('/preparations','POST',{sourcePlanId:linkedPlan.data.id,sourcePlanRevision:2,nodes:[{...sameRecipe,id:randomUUID(),mealId:mealId2}],edges:[]});assert.equal(staleClaim.status,201,JSON.stringify(staleClaim));
+    const preserved=await user(`/preparations/${linked.data.id}`,'PUT',{...linkedBody,revision:1,sourcePlanRevision:2,nodes:completedLinked});assert.equal(preserved.status,200,JSON.stringify(preserved));assert.equal(preserved.data.nodes[0].recipeVersion,1);assert.equal(preserved.data.nodes[0].mealId,mealId);
     const completed=[{...source,status:'completed',actualPortions:'4'},target];
     await owner.query('UPDATE preparation_graphs SET nodes=$2 WHERE id=$1',[unknown.data.id,JSON.stringify(completed)]);
     const frozen=await user(`/preparations/${unknown.data.id}`,'PUT',{...base,revision:2,nodes:completed,edges:[{...edge,replacesIngredientIds:[]}]});assert.equal(frozen.status,409,JSON.stringify(frozen));

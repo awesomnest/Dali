@@ -48,7 +48,7 @@ export function analyzePreparationGraph(nodes: PreparationNode[], edges: Prepara
   const times = new Map<string, number>(), linkedMeals = new Set<string>();
   for (const n of nodes) {
     if (!n || !uuid(n.id) || byId.has(n.id)) throw new RangeError('Invalid or duplicate node id');
-    if (n.mealId!=null) { if (!uuid(n.mealId) || linkedMeals.has(n.mealId.toLowerCase())) throw new RangeError('Invalid or duplicate linked meal'); linkedMeals.add(n.mealId.toLowerCase()); }
+    if (n.mealId!=null) { if (!uuid(n.mealId) || (n.status==='planned' && linkedMeals.has(n.mealId.toLowerCase()))) throw new RangeError('Invalid or duplicate linked meal'); if(n.status==='planned')linkedMeals.add(n.mealId.toLowerCase()); }
     if ((n.recipeId === null) !== (n.recipeVersion === null) || (n.recipeId !== null && (!uuid(n.recipeId) || !Number.isSafeInteger(n.recipeVersion) || n.recipeVersion! < 1))) throw new RangeError('Invalid recipe reference');
     quantity(n.targetPortions, true);
     if (n.actualPortions !== null) quantity(n.actualPortions);
