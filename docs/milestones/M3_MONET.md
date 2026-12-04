@@ -1,6 +1,6 @@
 # M3 — MONET integration
 
-**Status:** Planned. **Priority:** Core (v1). **Goal:** Optional API integration after DALI owns its catalogue and inventory.
+**Status:** In review; maintainer decision pending. **Priority:** Core (v1). **Goal:** Optional API integration after DALI owns its catalogue and inventory.
 
 **Milestone dependency:** M2 completion gate. Earlier requirements remain applicable.
 
@@ -58,3 +58,5 @@ Dependencies: E3.1; previous milestone gate where applicable. Implement in a foc
 - [ ] Unit, integration, applicable end-to-end, security and accessibility checks pass.
 - [ ] Migration, configuration, API and user documentation updated as applicable.
 - [ ] No mandatory dependency unresolved; milestone review approved before proceeding.
+
+The [M3 review](M3_REVIEW.md) and [pinned MONET contract audit](M3_MONET_AUDIT.md) record the disabled capabilities and upstream requirements.

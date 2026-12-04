@@ -1,8 +1,8 @@
 # MONET integration (M3)
 
-Optional independent adapter to [MONET](https://github.com/awesomnest/monet). The MONET README documents receipt line items, bilingual catalogue, variants, mappings, unit-normalized price history, promotional offers and shopping lists. It also documents development OpenAPI at /api/v1/openapi.json. Specific routes/auth scopes have not been audited for external clients; M3 must verify them before implementation. Do not assume service tokens/endpoints already exist.
+Optional independent adapter to [MONET](https://github.com/awesomnest/monet). The MONET README documents receipt line items, bilingual catalogue, variants, mappings, unit-normalized price history, promotional offers and shopping lists. It also documents development OpenAPI at /api/v1/openapi.json. MONET PR #15 provides a dedicated `food.read` service contract; the [merged contract audit](../milestones/M3_MONET_LIVE_CONTRACT.md) pins MONET 0.4.1 revision 92e4695 and records its routes and limits. The generated OpenAPI, synthetic service responses and local HTTP transport were checked against an isolated MONET instance.
 
-## Proposed contract (not claimed available)
+## Consumer contract
 
 | Capability | DALI consumer |
 |---|---|

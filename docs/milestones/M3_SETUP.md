@@ -1,0 +1,7 @@
+# MONET connection setup
+
+MONET's food service is disabled by default. On MONET, apply its migrations, enable `DALI_FOOD_SERVICE_ENABLED`, explicitly approve food categories, and use MONET Settings → System → DALI to issue a dedicated `food.read` service credential and approve each food category. The single scope grants all food capabilities. MONET returns the credential once.
+
+In DALI, an administrator enables MONET consent, enters the MONET origin and credential in the connection panel, and tests the connection. HTTPS is required except for an explicitly approved local HTTP endpoint. Never use a user token. Configuration is encrypted in DALI. The sync controls process up to 100 catalogue or purchase pages per run. Catalogue mappings require explicit confirmation; purchases are sent to review. Price and offer queries read on demand. No local price history is maintained.
+
+This implementation remains in progress: To recover after MONET invalidates its cursors, an administrator can explicitly restart the catalogue and purchase feeds. DALI retains local inventory, mappings and review history and flags previously imported records until the same or a newer upstream version is observed. MONET initial snapshots omit deletions, so missing or older records stay unverified and require manual investigation. This action does not change the MONET origin; switching instances requires a separate reconciliation process. Automated scheduling remains in progress. Live MONET/OpenAPI and cross-process disconnect tests remain outstanding.

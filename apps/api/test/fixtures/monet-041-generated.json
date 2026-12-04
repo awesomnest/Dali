@@ -1,0 +1,114 @@
+{
+  "catalogue": {
+    "items": [
+      {
+        "name": "Milk",
+        "unit": "KG",
+        "brand": "Brand 9fc70aea-6e0f-44c8-a7c5-1eda0c958a4d",
+        "category": {
+          "nameEn": "Food 9fc70aea-6e0f-44c8-a7c5-1eda0c958a4d",
+          "nameSk": "Jedlo 9fc70aea-6e0f-44c8-a7c5-1eda0c958a4d"
+        },
+        "mappings": [
+          {
+            "mappingId": "01a23c50-fb94-756a-aef6-45e107b63123",
+            "variantId": "01a23c50-fb8d-760f-a240-de04a32c6fb2"
+          }
+        ],
+        "variants": [
+          {
+            "name": "250 g",
+            "variantId": "01a23c50-fb8d-760f-a240-de04a32c6fb2",
+            "packageSize": "0.250",
+            "packageUnit": "KG"
+          }
+        ],
+        "productId": "01a23c50-fb79-769e-b272-198147677566",
+        "updatedAt": "2026-12-03T14:31:10.020Z",
+        "deleted": false
+      },
+      {
+        "name": "Flour",
+        "unit": "KG",
+        "brand": null,
+        "category": {
+          "nameEn": "Food 9fc70aea-6e0f-44c8-a7c5-1eda0c958a4d",
+          "nameSk": "Jedlo 9fc70aea-6e0f-44c8-a7c5-1eda0c958a4d"
+        },
+        "mappings": [],
+        "variants": [],
+        "productId": "01a23c50-fb7e-712d-b87d-5e9c9a260c57",
+        "updatedAt": "2026-12-03T14:31:10.020Z",
+        "deleted": false
+      }
+    ],
+    "snapshotWatermark": "synthetic-watermark",
+    "nextCursor": "synthetic-cursor",
+    "hasMore": false
+  },
+  "offers": {
+    "items": [
+      {
+        "unit": "PIECE",
+        "offerId": "01a23c50-fbb4-7204-99ea-618bfe45838d",
+        "validTo": "2026-04-11",
+        "currency": "EUR",
+        "productId": "01a23c50-fb79-769e-b272-198147677566",
+        "validFrom": "2026-04-01",
+        "variantId": "01a23c50-fb8d-760f-a240-de04a32c6fb2",
+        "merchantId": "01a23c50-fb91-75cb-ba61-1786aa9b35a7",
+        "packageSize": "0.250",
+        "packageUnit": "KG",
+        "loyaltyTerms": "Fixture points",
+        "merchantLabel": "Fixture grocer",
+        "promotionPrice": "2.25",
+        "updatedAt": "2026-12-03T14:31:10.020Z",
+        "deleted": false
+      }
+    ],
+    "snapshotWatermark": "synthetic-watermark",
+    "nextCursor": "synthetic-cursor",
+    "hasMore": false
+  },
+  "prices": {
+    "items": [
+      {
+        "productId": "01a23c50-fb79-769e-b272-198147677566",
+        "comparableUnitPrice": "13.9600",
+        "currency": "EUR",
+        "unit": "KG",
+        "packageSize": "0.250",
+        "purchaseDate": "2026-04-04",
+        "coverageCount": 1,
+        "coverageFrom": "2026-04-04",
+        "coverageTo": "2026-04-04",
+        "comparability": "comparable"
+      }
+    ],
+    "snapshotWatermark": "synthetic-watermark",
+    "nextCursor": null
+  },
+  "purchases": {
+    "items": [
+      {
+        "unit": "PIECE",
+        "lineId": "01a23c50-fba9-71f9-899d-8aa82d8eb42d",
+        "quantity": "1.000",
+        "productId": "01a23c50-fb79-769e-b272-198147677566",
+        "receiptId": "01a23c50-fba6-71c1-97e6-40ca000a5c59",
+        "variantId": "01a23c50-fb8d-760f-a240-de04a32c6fb2",
+        "merchantId": "01a23c50-fb91-75cb-ba61-1786aa9b35a7",
+        "purchaseDate": "2026-04-04",
+        "merchantLabel": "Fixture grocer",
+        "classification": "food",
+        "lineVersion": 1,
+        "updatedAt": "2026-12-03T14:31:10.020Z",
+        "deleted": false
+      }
+    ],
+    "snapshotWatermark": "synthetic-watermark",
+    "nextCursor": "synthetic-cursor",
+    "hasMore": true
+  },
+  "productId": "01a23c50-fb79-769e-b272-198147677566"
+}

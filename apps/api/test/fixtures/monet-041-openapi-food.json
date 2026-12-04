@@ -1,0 +1,831 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "MONET API",
+    "description": "",
+    "version": "0.4.1",
+    "contact": {}
+  },
+  "securitySchemes": {
+    "foodServiceBearer": {
+      "scheme": "bearer",
+      "bearerFormat": "MONET food service token",
+      "type": "http"
+    }
+  },
+  "paths": {
+    "/api/v1/service/food/capabilities": {
+      "get": {
+        "operationId": "ServiceFoodController_capabilities",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "contractVersion": {
+                      "type": "integer",
+                      "enum": [
+                        1
+                      ]
+                    },
+                    "enabledCapabilities": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "catalogue",
+                          "purchases",
+                          "prices",
+                          "offers"
+                        ]
+                      }
+                    },
+                    "pageLimits": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "default": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "max": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "default",
+                        "max"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "contractVersion",
+                    "enabledCapabilities",
+                    "pageLimits"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "foodServiceBearer": []
+          }
+        ],
+        "tags": [
+          "Food service"
+        ]
+      }
+    },
+    "/api/v1/service/food/catalogue": {
+      "get": {
+        "operationId": "ServiceFoodController_catalogue",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "productId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "updatedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "deleted": {
+                                "type": "boolean",
+                                "enum": [
+                                  false
+                                ]
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "brand": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "category": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "nameEn": {
+                                    "type": "string"
+                                  },
+                                  "nameSk": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "nameEn",
+                                  "nameSk"
+                                ]
+                              },
+                              "unit": {
+                                "type": "string",
+                                "enum": [
+                                  "KG",
+                                  "L",
+                                  "PIECE"
+                                ],
+                                "nullable": true
+                              },
+                              "variants": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "variantId": {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "packageSize": {
+                                      "type": "string",
+                                      "pattern": "^-?\\d+(\\.\\d+)?$"
+                                    },
+                                    "packageUnit": {
+                                      "type": "string",
+                                      "enum": [
+                                        "KG",
+                                        "L",
+                                        "PIECE"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "variantId",
+                                    "name",
+                                    "packageSize",
+                                    "packageUnit"
+                                  ]
+                                }
+                              },
+                              "mappings": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "mappingId": {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    "variantId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "nullable": true
+                                    }
+                                  },
+                                  "required": [
+                                    "mappingId",
+                                    "variantId"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "productId",
+                              "updatedAt",
+                              "deleted",
+                              "name",
+                              "brand",
+                              "category",
+                              "unit",
+                              "variants",
+                              "mappings"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "productId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "updatedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "deleted": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              }
+                            },
+                            "required": [
+                              "productId",
+                              "updatedAt",
+                              "deleted"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "snapshotWatermark": {
+                      "type": "string"
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "snapshotWatermark",
+                    "nextCursor",
+                    "hasMore"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "foodServiceBearer": []
+          }
+        ],
+        "tags": [
+          "Food service"
+        ]
+      }
+    },
+    "/api/v1/service/food/purchases": {
+      "get": {
+        "operationId": "ServiceFoodController_purchases",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "lineId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "updatedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "lineVersion": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "deleted": {
+                                "type": "boolean",
+                                "enum": [
+                                  false
+                                ]
+                              },
+                              "receiptId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "productId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "variantId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "nullable": true
+                              },
+                              "classification": {
+                                "type": "string",
+                                "enum": [
+                                  "food"
+                                ]
+                              },
+                              "quantity": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d+)?$"
+                              },
+                              "unit": {
+                                "type": "string",
+                                "enum": [
+                                  "KG",
+                                  "L",
+                                  "PIECE"
+                                ],
+                                "nullable": true
+                              },
+                              "merchantId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "nullable": true
+                              },
+                              "merchantLabel": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "purchaseDate": {
+                                "type": "string",
+                                "format": "date"
+                              }
+                            },
+                            "required": [
+                              "lineId",
+                              "updatedAt",
+                              "lineVersion",
+                              "deleted",
+                              "receiptId",
+                              "productId",
+                              "variantId",
+                              "classification",
+                              "quantity",
+                              "unit",
+                              "merchantId",
+                              "merchantLabel",
+                              "purchaseDate"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "lineId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "updatedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "lineVersion": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "deleted": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              }
+                            },
+                            "required": [
+                              "lineId",
+                              "updatedAt",
+                              "lineVersion",
+                              "deleted"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "snapshotWatermark": {
+                      "type": "string"
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "snapshotWatermark",
+                    "nextCursor",
+                    "hasMore"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "foodServiceBearer": []
+          }
+        ],
+        "tags": [
+          "Food service"
+        ]
+      }
+    },
+    "/api/v1/service/food/prices": {
+      "get": {
+        "operationId": "ServiceFoodController_prices",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "productId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "comparableUnitPrice": {
+                            "type": "string",
+                            "pattern": "^-?\\d+(\\.\\d+)?$",
+                            "nullable": true
+                          },
+                          "currency": {
+                            "type": "string",
+                            "enum": [
+                              "EUR",
+                              "USD",
+                              "CZK",
+                              "PLN",
+                              "HUF"
+                            ]
+                          },
+                          "unit": {
+                            "type": "string",
+                            "enum": [
+                              "KG",
+                              "L",
+                              "PIECE"
+                            ],
+                            "nullable": true
+                          },
+                          "packageSize": {
+                            "type": "string",
+                            "pattern": "^-?\\d+(\\.\\d+)?$",
+                            "nullable": true
+                          },
+                          "purchaseDate": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "coverageCount": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "coverageFrom": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "coverageTo": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "comparability": {
+                            "type": "string",
+                            "enum": [
+                              "comparable",
+                              "unknown",
+                              "incomparable"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "comparableUnitPrice",
+                          "currency",
+                          "unit",
+                          "packageSize",
+                          "purchaseDate",
+                          "coverageCount",
+                          "coverageFrom",
+                          "coverageTo",
+                          "comparability"
+                        ]
+                      }
+                    },
+                    "snapshotWatermark": {
+                      "type": "string"
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "snapshotWatermark",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "foodServiceBearer": []
+          }
+        ],
+        "tags": [
+          "Food service"
+        ]
+      }
+    },
+    "/api/v1/service/food/offers": {
+      "get": {
+        "operationId": "ServiceFoodController_offers",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "offerId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "updatedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "deleted": {
+                                "type": "boolean",
+                                "enum": [
+                                  false
+                                ]
+                              },
+                              "productId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "variantId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "nullable": true
+                              },
+                              "merchantId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "merchantLabel": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "currency": {
+                                "type": "string",
+                                "enum": [
+                                  "EUR"
+                                ]
+                              },
+                              "unit": {
+                                "type": "string",
+                                "enum": [
+                                  "KG",
+                                  "L",
+                                  "PIECE"
+                                ],
+                                "nullable": true
+                              },
+                              "packageSize": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d+)?$",
+                                "nullable": true
+                              },
+                              "packageUnit": {
+                                "type": "string",
+                                "enum": [
+                                  "KG",
+                                  "L",
+                                  "PIECE"
+                                ],
+                                "nullable": true
+                              },
+                              "promotionPrice": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d+)?$"
+                              },
+                              "validFrom": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "validTo": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "loyaltyTerms": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "offerId",
+                              "updatedAt",
+                              "deleted",
+                              "productId",
+                              "variantId",
+                              "merchantId",
+                              "merchantLabel",
+                              "currency",
+                              "unit",
+                              "packageSize",
+                              "packageUnit",
+                              "promotionPrice",
+                              "validFrom",
+                              "validTo",
+                              "loyaltyTerms"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "offerId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "updatedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "deleted": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              }
+                            },
+                            "required": [
+                              "offerId",
+                              "updatedAt",
+                              "deleted"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "snapshotWatermark": {
+                      "type": "string"
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "snapshotWatermark",
+                    "nextCursor",
+                    "hasMore"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "foodServiceBearer": []
+          }
+        ],
+        "tags": [
+          "Food service"
+        ]
+      }
+    }
+  }
+}

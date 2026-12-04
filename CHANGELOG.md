@@ -5,6 +5,7 @@ All notable changes are documented here following [Keep a Changelog 1.1.0](https
 ## [Unreleased]
 
 ### Added
+- Add an optional MONET food-service connection with encrypted credentials, catalogue and purchase sync, explicit reconciliation, scheduled sync, recovery, and on-demand prices and offers.
 - Add E0.1 Vue shell, database roles and initial migration, admin bootstrap, authenticated queue, and Compose deployment scaffolding. Deployment gate remains open pending full verification.
 - Add a bilingual recipe library with versioned editing, reviewed imports, shareable exports, portion scaling, and personal display preferences.
 - Track inventory events, transfers, reservations, prepared batches, stock confidence, and storage warnings in English and Slovak.

@@ -202,7 +202,7 @@ export class PrivacyController {
   }
   @Put('credentials/:provider') @ApiHeader({name:'X-CSRF-Token',required:true}) @ApiBody({schema:{type:'object',required:['secret'],properties:{secret:{type:'string',format:'password'}}}}) async credential(@Req() req:Request,@Param('provider') provider:string,@Body() input:unknown):Promise<{ok:boolean}> {
     csrf(req);const user=await admin(req);const body=object(input,['secret']);if(typeof body.secret!=='string') throw new HttpException('Invalid request',400);
-    if(!/^[a-z][a-z0-9_-]{0,63}$/.test(provider) || Buffer.byteLength(body.secret,'utf8') < 1 || Buffer.byteLength(body.secret,'utf8') > 4096) throw new HttpException('Invalid request',400);
+    if(['monet','monet-source'].includes(provider) || !/^[a-z][a-z0-9_-]{0,63}$/.test(provider) || Buffer.byteLength(body.secret,'utf8') < 1 || Buffer.byteLength(body.secret,'utf8') > 4096) throw new HttpException('Invalid request',400);
     await privacy.setCredential(provider,body.secret,user.id); return {ok:true};
   }
 }

@@ -32,3 +32,37 @@ INVENTORY_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/inventory.int
 RECIPE_TEST_OWNER_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_recipe_test" \
 RECIPE_TEST_RUNTIME_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_recipe_test" \
 RECIPE_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/recipes.integration.test.mjs
+
+# Exercise purchase feed staging on its own disposable migrated database.
+export DATABASE_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_monet_test"
+npm run migrate --workspace @dali/api
+node deploy/postgres/grant-runtime.mjs
+MONET_PURCHASE_TEST_URL="$DATABASE_URL" REDIS_URL="$CI_REDIS_URL" PRIVACY_ENCRYPTION_KEY=BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc= node --test apps/api/test/monet-purchases.integration.test.mjs
+export DATABASE_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_monet_bind_test"
+npm run migrate --workspace @dali/api
+node deploy/postgres/grant-runtime.mjs
+MONET_BIND_TEST_URL="$DATABASE_URL" node --test apps/api/test/monet-origin.integration.test.mjs
+
+export DATABASE_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_monet_catalogue_test"
+npm run migrate --workspace @dali/api
+node deploy/postgres/grant-runtime.mjs
+MONET_CATALOGUE_TEST_URL="$DATABASE_URL" REDIS_URL="$CI_REDIS_URL" PRIVACY_ENCRYPTION_KEY=BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc= node --test apps/api/test/monet-catalogue.integration.test.mjs
+
+MONET_UPGRADE_OWNER_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_monet_upgrade_test" \
+MONET_UPGRADE_RUNTIME_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_monet_upgrade_test" \
+node --test apps/api/test/monet-upgrade.integration.test.mjs
+export DATABASE_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_monet_recovery_test"
+npm run migrate --workspace @dali/api
+node deploy/postgres/grant-runtime.mjs
+MONET_RECOVERY_TEST_URL="$DATABASE_URL" REDIS_URL="$CI_REDIS_URL" PRIVACY_ENCRYPTION_KEY=BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc= node --test apps/api/test/monet-recovery.integration.test.mjs
+
+export DATABASE_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_monet_schedule_test"
+npm run migrate --workspace @dali/api
+node deploy/postgres/grant-runtime.mjs
+MONET_SCHEDULE_TEST_URL="$DATABASE_URL" REDIS_URL="$CI_REDIS_URL" PRIVACY_ENCRYPTION_KEY=BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc= node --test apps/api/test/monet-schedule.integration.test.mjs
+DATABASE_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_monet_schedule_test" REDIS_URL="$CI_REDIS_URL" PRIVACY_ENCRYPTION_KEY=BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc= node --test apps/api/test/monet-041-contract.test.mjs
+
+export DATABASE_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_monet_reconcile_test"
+npm run migrate --workspace @dali/api
+node deploy/postgres/grant-runtime.mjs
+MONET_RECONCILE_TEST_URL="$DATABASE_URL" REDIS_URL="$CI_REDIS_URL" PRIVACY_ENCRYPTION_KEY=BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc= node --test apps/api/test/monet-reconcile.integration.test.mjs

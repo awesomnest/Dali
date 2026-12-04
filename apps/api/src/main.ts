@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 const {version: appVersion} = createRequire(import.meta.url)('../package.json') as {version:string};
 const express = createRequire(import.meta.url)('express') as { json(options: {limit: string}): (...args: never[]) => void };
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { ArgumentsHost, Catch, Controller, ExceptionFilter, Get, HttpException, Injectable, Module, OnApplicationShutdown, ServiceUnavailableException } from '@nestjs/common';
+import { ArgumentsHost, Catch, Controller, ExceptionFilter, Get, HttpException, Injectable, Module, OnApplicationShutdown, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -15,6 +15,11 @@ import { AuthController, PrivacyController, pool } from './auth.js';
 import { HouseholdController } from './household/controller.js';
 import { SettingsController } from './settings/controller.js';
 import { RecipesController } from './recipes/controller.js';
+import { MonetController } from './monet.js';
+import { MonetScheduleController } from './monet/schedule-controller.js';
+import { scheduledTick } from './monet/schedule.js';
+import { MonetPurchasesController } from './monet/purchases-controller.js';
+import { MonetCatalogueController } from './monet/catalogue-controller.js';
 import { InventoryController } from './inventory/controller.js';
 import { CatalogueController } from './catalogue/controller.js';
 
@@ -70,11 +75,17 @@ class RedactedExceptionFilter implements ExceptionFilter {
 }
 
 @Injectable()
-class QueueLifecycle implements OnApplicationShutdown {
-  async onApplicationShutdown(): Promise<void> { await Promise.all([queue.close(), pool.end()]); }
+class QueueLifecycle implements OnApplicationShutdown, OnModuleInit {
+  private timer?: ReturnType<typeof setInterval>;
+  private running?: Promise<boolean>;
+  onModuleInit(): void {
+    const poll=() => { if (!this.running) { this.running=scheduledTick().catch(()=>false).finally(()=>{this.running=undefined;}); } };
+    this.timer=setInterval(poll,60_000); this.timer.unref(); poll();
+  }
+  async onApplicationShutdown(): Promise<void> { if(this.timer) clearInterval(this.timer); if(this.running) await this.running; await Promise.all([queue.close(), pool.end()]); }
 }
 
-@Module({ controllers: [HealthController, AuthController, PrivacyController, HouseholdController, SettingsController, CatalogueController, InventoryController, RecipesController], providers: [QueueLifecycle] })
+@Module({ controllers: [HealthController, AuthController, PrivacyController, HouseholdController, SettingsController, CatalogueController, InventoryController, RecipesController, MonetController, MonetScheduleController, MonetPurchasesController, MonetCatalogueController], providers: [QueueLifecycle] })
 class AppModule {}
 
 async function bootstrap(): Promise<void> {
