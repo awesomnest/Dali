@@ -55,3 +55,13 @@ test('completed preparations require a recorded actual yield, including zero yie
   assert.throws(()=>analyzePreparationGraph([node(ids[0],{status:'completed',actualPortions:null})],[]),/actual yield/i);
   assert.deepEqual(analyzePreparationGraph([node(ids[0],{status:'completed',actualPortions:'0'})],[]).conflicts,[]);
 });
+
+test('component ingredient provenance distinguishes unknown, none, and unique UUID mappings',()=>{
+  const nodes=[node(ids[0]),node(ids[1])];
+  const base=edge(ids[2],ids[0],ids[1],'1');
+  assert.doesNotThrow(()=>analyzePreparationGraph(nodes,[base]));
+  assert.doesNotThrow(()=>analyzePreparationGraph(nodes,[{...base,replacesIngredientIds:[]}]));
+  assert.doesNotThrow(()=>analyzePreparationGraph(nodes,[{...base,replacesIngredientIds:[ids[3]]}]));
+  assert.throws(()=>analyzePreparationGraph(nodes,[{...base,replacesIngredientIds:[ids[3],ids[3]]}]),/mapping/i);
+  assert.throws(()=>analyzePreparationGraph(nodes,[{...base,replacesIngredientIds:['not-a-uuid']}]),/mapping/i);
+});

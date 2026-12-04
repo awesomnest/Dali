@@ -2,7 +2,7 @@ import { authenticatedRead, authenticatedWrite } from '../auth';
 
 export type PrepStatus = 'planned'|'completed'|'cancelled';
 export interface PrepNode {id:string;recipeId:string|null;recipeVersion:number|null;targetPortions:string;actualPortions:string|null;plannedAt:string;status:PrepStatus;storage:{method:'fridge'|'freezer'|'other';storedAt:string}|null;defrostAt:string|null;reservationIds:string[]}
-export interface PrepEdge {id:string;sourceId:string;targetId:string;quantity:string}
+export interface PrepEdge {id:string;sourceId:string;targetId:string;quantity:string;replacesIngredientIds?:string[]}
 export interface PrepConflict {code:string;nodeId:string;targetId?:string;shortage?:string}
 export interface BatchReservation {id:string;graphId:string;nodeId:string;edgeId:string;batchId:string;location:string;quantity:string;status?:string}
 export interface PrepGraph {id:string;revision:number;sourcePlanId:string|null;sourcePlanRevision:number|null;nodes:PrepNode[];edges:PrepEdge[];conflicts:PrepConflict[];batchReservations?:BatchReservation[];needsRevalidation?:boolean}

@@ -103,5 +103,23 @@ test('preparation rebases on approved plan and reservations release safely', { s
     assert.equal(Number((await owner.query('SELECT count(*) FROM inventory_reservation_releases WHERE reservation_id=$1',[reserved.data.id])).rows[0].count),1);
     assert.equal((await user(`/preparations/${graph.data.id}`,'PUT',{...rebase,revision:3})).status,409);
     const releaseEvents=await owner.query("SELECT reserved_delta::text FROM inventory_events WHERE kind='release' AND source='preparation' AND ingredient_id=$1",[item.ingredientId]);assert.equal(releaseEvents.rowCount,1);assert.equal(releaseEvents.rows[0].reserved_delta,'-100.000000');
+    // A component mapping may name only the target recipe version's ingredients.
+    const recipeId=randomUUID();
+    await owner.query("INSERT INTO recipes(id,state,current_version) VALUES($1,'accepted',1)",[recipeId]);
+    await owner.query("INSERT INTO recipe_versions(recipe_id,version,data,actor_id) VALUES($1,1,'{}',$2)",[recipeId,adult.id]);
+    await owner.query('INSERT INTO recipe_version_ingredients(recipe_id,version,ingredient_id) VALUES($1,1,$2)',[recipeId,item.ingredientId]);
+    const source={...node,id:randomUUID(),reservationIds:[]};
+    const target={...node,id:randomUUID(),recipeId,recipeVersion:1,reservationIds:[]};
+    const edge={id:randomUUID(),sourceId:source.id,targetId:target.id,quantity:'1'};
+    const base={sourcePlanId:null,sourcePlanRevision:null,nodes:[source,target],edges:[edge]};
+    const unknown=await user('/preparations','POST',base);assert.equal(unknown.status,201,JSON.stringify(unknown));assert.equal('replacesIngredientIds' in unknown.data.edges[0],false);
+    const duplicate=await user(`/preparations/${unknown.data.id}`,'PUT',{...base,revision:1,edges:[{...edge,replacesIngredientIds:[item.ingredientId,item.ingredientId]}]});assert.equal(duplicate.status,400,JSON.stringify(duplicate));
+    const unrelated=await user(`/preparations/${unknown.data.id}`,'PUT',{...base,revision:1,edges:[{...edge,replacesIngredientIds:['d4110000-0000-4000-8000-000000000002']}]});assert.equal(unrelated.status,400,JSON.stringify(unrelated));
+    const mapped=await user(`/preparations/${unknown.data.id}`,'PUT',{...base,revision:1,edges:[{...edge,replacesIngredientIds:[item.ingredientId]}]});assert.equal(mapped.status,200,JSON.stringify(mapped));
+    const secondSource={...source,id:randomUUID()};
+    const duplicateClaims=await user(`/preparations/${unknown.data.id}`,'PUT',{...base,revision:2,nodes:[source,target,secondSource],edges:[{...edge,replacesIngredientIds:[item.ingredientId]},{id:randomUUID(),sourceId:secondSource.id,targetId:target.id,quantity:'1',replacesIngredientIds:[item.ingredientId]}]});assert.equal(duplicateClaims.status,400,JSON.stringify(duplicateClaims));
+    const completed=[{...source,status:'completed',actualPortions:'4'},target];
+    await owner.query('UPDATE preparation_graphs SET nodes=$2 WHERE id=$1',[unknown.data.id,JSON.stringify(completed)]);
+    const frozen=await user(`/preparations/${unknown.data.id}`,'PUT',{...base,revision:2,nodes:completed,edges:[{...edge,replacesIngredientIds:[]}]});assert.equal(frozen.status,409,JSON.stringify(frozen));
   } finally { if(server)server.kill('SIGTERM'); await owner.end(); }
 });

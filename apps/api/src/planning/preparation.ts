@@ -12,7 +12,7 @@ export type PreparationNode = {
   defrostAt: string | null;
   reservationIds: string[];
 };
-export type PreparationEdge = { id: string; sourceId: string; targetId: string; quantity: string };
+export type PreparationEdge = { id: string; sourceId: string; targetId: string; quantity: string; replacesIngredientIds?: string[] };
 export type PreparationConflict = {
   code: 'shortage' | 'cancelled_dependency' | 'source_not_ready' | 'defrost_required' | 'defrost_timing' | 'storage_timing' | 'upstream_conflict';
   nodeId: string;
@@ -62,6 +62,7 @@ export function analyzePreparationGraph(nodes: PreparationNode[], edges: Prepara
   for (const e of edges) {
     if (!e || !uuid(e.id) || edgeIds.has(e.id)) throw new RangeError('Invalid or duplicate edge id');
     if (!byId.has(e.sourceId) || !byId.has(e.targetId)) throw new RangeError('Unknown graph endpoint');
+    if (e.replacesIngredientIds !== undefined && (!Array.isArray(e.replacesIngredientIds) || e.replacesIngredientIds.length>500 || e.replacesIngredientIds.some(id=>!uuid(id)) || new Set(e.replacesIngredientIds.map(id=>id.toLowerCase())).size!==e.replacesIngredientIds.length)) throw new RangeError('Invalid ingredient mapping');
     quantity(e.quantity,true); edgeIds.add(e.id); incoming.set(e.targetId,incoming.get(e.targetId)!+1); outgoing.get(e.sourceId)!.push(e);
   }
   const queue=nodes.filter(n=>incoming.get(n.id)===0).map(n=>n.id), order:string[]=[];
