@@ -36,7 +36,7 @@ function canonical(value: unknown): string {
   if (value && typeof value === 'object') return `{${Object.entries(value).sort(([a],[b]) => a.localeCompare(b)).map(([key,item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(',')}}`;
   return JSON.stringify(value);
 }
-export function command(req: Request, path: string, input: unknown, work: (db: pg.PoolClient, actor: User, body: Data) => Promise<unknown>) {
+export function command(req: Request, path: string, input: unknown, work: (db: pg.PoolClient, actor: User, body: Data) => Promise<unknown>, auditAction?: string) {
   const body = object(input, Object.keys(input && typeof input === 'object' && !Array.isArray(input) ? input : {}));
   const key = text(body.idempotencyKey, 128);
   const hash = createHash('sha256').update(canonical({path,body})).digest('hex');
@@ -56,7 +56,7 @@ export function command(req: Request, path: string, input: unknown, work: (db: p
       }
       const response = await work(db, actor, body);
       await db.query('INSERT INTO inventory_commands (key,actor_id,request_hash,response) VALUES ($1,$2,$3,$4)',[key,actor.id,hash,JSON.stringify(response)]);
-      await audit(db,actor.id,`inventory.${path.split(':')[0]}`);
+      await audit(db,actor.id,auditAction ?? `inventory.${path.split(':')[0]}`);
       await db.query('COMMIT');
       return response;
     } catch (error) {
