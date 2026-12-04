@@ -11,19 +11,19 @@ type Data = Record<string, unknown>;
 type Db = pg.Pool | pg.PoolClient;
 const units = ['g', 'kg', 'ml', 'l', 'piece'];
 const kinds = ['opening','purchase','harvest','gift','waste','correction','consumption','preservation'];
-function text(value: unknown, limit = 500): string {
+export function text(value: unknown, limit = 500): string {
   if (typeof value !== 'string' || value.length > limit || /[\u0000-\u001f]/u.test(value) || !value.trim()) throw new BadRequestException('Invalid text');
   return value.trim();
 }
-function choice(value: unknown, options: string[]): string {
+export function choice(value: unknown, options: string[]): string {
   if (typeof value !== 'string' || !options.includes(value)) throw new BadRequestException('Invalid choice');
   return value;
 }
-function decimal(value: unknown, signed = false): string {
+export function decimal(value: unknown, signed = false): string {
   if (typeof value !== 'string' || !(signed ? /^-?(?:0|[1-9]\d{0,13})(?:\.\d{1,6})?$/ : /^(?:0|[1-9]\d{0,13})(?:\.\d{1,6})?$/).test(value) || /^-?0(?:\.0+)?$/.test(value)) throw new BadRequestException('Invalid quantity');
   return value;
 }
-function date(value: unknown): string {
+export function date(value: unknown): string {
   if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(value) || !Number.isFinite(Date.parse(value))) throw new BadRequestException('Invalid timestamp');
   const parsed = new Date(value);
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value)!;
@@ -36,7 +36,7 @@ function canonical(value: unknown): string {
   if (value && typeof value === 'object') return `{${Object.entries(value).sort(([a],[b]) => a.localeCompare(b)).map(([key,item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(',')}}`;
   return JSON.stringify(value);
 }
-function command(req: Request, path: string, input: unknown, work: (db: pg.PoolClient, actor: User, body: Data) => Promise<unknown>) {
+export function command(req: Request, path: string, input: unknown, work: (db: pg.PoolClient, actor: User, body: Data) => Promise<unknown>) {
   const body = object(input, Object.keys(input && typeof input === 'object' && !Array.isArray(input) ? input : {}));
   const key = text(body.idempotencyKey, 128);
   const hash = createHash('sha256').update(canonical({path,body})).digest('hex');
@@ -67,13 +67,13 @@ function command(req: Request, path: string, input: unknown, work: (db: pg.PoolC
     } finally { db.release(); }
   })();
 }
-async function location(db: Db, value: unknown): Promise<{name:string;type:string}> {
+export async function location(db: Db, value: unknown): Promise<{name:string;type:string}> {
   const name = text(value,120);
   const result = await db.query<{name:string;type:string}>(`SELECT entry->>'name' AS name,entry->>'type' AS type FROM household_settings h CROSS JOIN LATERAL jsonb_array_elements(COALESCE(h.values->'kitchen'->'storage','[]'::jsonb)) entry WHERE entry->>'name'=$1`,[name]);
   if (!result.rowCount) throw new BadRequestException('Unknown storage location');
   return result.rows[0];
 }
-async function ingredient(db: Db, idValue: unknown, variantValue: unknown, unitValue: unknown) {
+export async function ingredient(db: Db, idValue: unknown, variantValue: unknown, unitValue: unknown) {
   const ingredientId = uuid(idValue);
   const variantId = variantValue === null ? null : uuid(variantValue);
   const unit = choice(unitValue,units);
@@ -93,7 +93,7 @@ const balanceQuery = `SELECT ingredient_id AS "ingredientId",variant_id AS "vari
  FROM inventory_events GROUP BY ingredient_id,variant_id,location,unit`;
 export async function balances() { return (await pool.query(balanceQuery + ' ORDER BY ingredient_id,location')).rows; }
 export async function reservations() { return (await pool.query(`SELECT r.id,r.ingredient_id AS "ingredientId",r.variant_id AS "variantId",r.location,r.unit,r.quantity::text AS quantity,'active' AS status FROM inventory_reservations r LEFT JOIN inventory_reservation_releases x ON x.reservation_id=r.id WHERE x.reservation_id IS NULL ORDER BY r.created_at,r.id`)).rows; }
-function convert(value:string, from:string, to:string): string {
+export function convert(value:string, from:string, to:string): string {
   const negative=value.startsWith('-'), input=negative ? value.slice(1) : value;
   try {
     const result=convertQuantity(input,from as Unit,to as Unit,{precision:6,rounding:'down'});
@@ -104,11 +104,11 @@ function convert(value:string, from:string, to:string): string {
   } catch { throw new BadRequestException('Unit conversion is incompatible or loses precision'); }
 }
 export async function events() { return (await pool.query(`SELECT id,command_key AS "commandKey",actor_id AS "actorId",kind,ingredient_id AS "ingredientId",variant_id AS "variantId",location,unit,delta::text AS quantity,reserved_delta::text AS "reservedDelta",confidence,uncertainty,reason,source,compensates_id AS "compensatesId",created_at AS "createdAt" FROM inventory_events ORDER BY created_at,id`)).rows; }
-async function assertStock(db: Db, item: {ingredientId:string;variantId:string|null;location:string;unit:string}, delta: string, reservedDelta = '0') {
+export async function assertStock(db: Db, item: {ingredientId:string;variantId:string|null;location:string;unit:string}, delta: string, reservedDelta = '0') {
   const result = await db.query<{valid:boolean}>(`SELECT COALESCE(SUM(delta),0)+$5::numeric >= 0 AND COALESCE(SUM(reserved_delta),0)+$6::numeric >= 0 AND COALESCE(SUM(delta),0)+$5::numeric >= COALESCE(SUM(reserved_delta),0)+$6::numeric AS valid FROM inventory_events WHERE ingredient_id=$1 AND variant_id IS NOT DISTINCT FROM $2::uuid AND location=$3 AND unit=$4`,[item.ingredientId,item.variantId,item.location,item.unit,delta,reservedDelta]);
   if (!result.rows[0].valid) throw new ConflictException('Insufficient available stock');
 }
-async function insertEvent(db: pg.PoolClient, actor: User, key: string, item: {ingredientId:string;variantId:string|null;location:string;unit:string}, data: {kind:string;delta:string;reservedDelta?:string;confidence:string;uncertainty?:string;reason:string;source:string;compensatesId?:string|null}) {
+export async function insertEvent(db: pg.PoolClient, actor: User, key: string, item: {ingredientId:string;variantId:string|null;location:string;unit:string}, data: {kind:string;delta:string;reservedDelta?:string;confidence:string;uncertainty?:string;reason:string;source:string;compensatesId?:string|null}) {
   const id = randomUUID();
   await db.query(`INSERT INTO inventory_events(id,command_key,actor_id,kind,ingredient_id,variant_id,location,unit,delta,reserved_delta,confidence,uncertainty,reason,source,compensates_id,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,clock_timestamp())`,[id,key,actor.id,data.kind,item.ingredientId,item.variantId,item.location,item.unit,data.delta,data.reservedDelta ?? '0',data.confidence,data.uncertainty ?? '',data.reason,data.source,data.compensatesId ?? null]);
   return {id};
@@ -175,10 +175,10 @@ async function readBatch(db:Db,id:string) {
 }
 export async function listBatches() { const {rows}=await pool.query<{id:string}>('SELECT id FROM prepared_batches ORDER BY created_at,id'); return Promise.all(rows.map(row=>readBatch(pool,row.id))); }
 export async function batchHistory(rawId:string) { const id=uuid(rawId); await readBatch(pool,id); return (await pool.query(`SELECT id,command_key AS "commandKey",batch_id AS "batchId",actor_id AS "actorId",kind,location,storage_method AS "storageMethod",delta::text AS quantity,reserved_delta::text AS "reservedDelta",reason,occurred_at AS "occurredAt",created_at AS "createdAt" FROM prepared_batch_events WHERE batch_id=$1 ORDER BY created_at,id`,[id])).rows; }
-async function batchEvent(db:pg.PoolClient, actor:User, key:string, id:string, kind:string, loc:{name:string;type:string}, delta:string, reservedDelta:string, reason:string, occurredAt:string) {
+export async function batchEvent(db:pg.PoolClient, actor:User, key:string, id:string, kind:string, loc:{name:string;type:string}, delta:string, reservedDelta:string, reason:string, occurredAt:string) {
   await db.query(`INSERT INTO prepared_batch_events(id,command_key,batch_id,actor_id,kind,location,storage_method,delta,reserved_delta,reason,occurred_at,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,clock_timestamp())`,[randomUUID(),key,id,actor.id,kind,loc.name,loc.type,delta,reservedDelta,reason,occurredAt]);
 }
-async function checkBatchStock(db:Db,id:string,name:string,delta:string,reservedDelta='0') {
+export async function checkBatchStock(db:Db,id:string,name:string,delta:string,reservedDelta='0') {
   const {rows:[result]}=await db.query<{valid:boolean}>(`SELECT COALESCE(SUM(delta),0)+$3::numeric >= 0 AND COALESCE(SUM(reserved_delta),0)+$4::numeric >= 0 AND COALESCE(SUM(delta),0)+$3::numeric >= COALESCE(SUM(reserved_delta),0)+$4::numeric AS valid FROM prepared_batch_events WHERE batch_id=$1 AND location=$2`,[id,name,delta,reservedDelta]);
   if(!result.valid) throw new ConflictException('Insufficient batch quantity');
 }
