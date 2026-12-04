@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { createRequire } from 'node:module';
+const {version: appVersion} = createRequire(import.meta.url)('../package.json') as {version:string};
 const express = createRequire(import.meta.url)('express') as { json(options: {limit: string}): (...args: never[]) => void };
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ArgumentsHost, Catch, Controller, ExceptionFilter, Get, HttpException, Injectable, Module, OnApplicationShutdown, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
@@ -111,7 +112,7 @@ async function bootstrap(): Promise<void> {
     app.setGlobalPrefix('api');
     app.useStaticAssets('/app/apps/web/dist');
   }
-  const document = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('DALI API').setVersion('0.0.0').addCookieAuth('dali_session').build());
+  const document = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('DALI API').setVersion(appVersion).addCookieAuth('dali_session').build());
   SwaggerModule.setup('docs', app, document, { useGlobalPrefix: config.serveWeb });
   await app.listen(config.port, config.host);
 }
