@@ -142,6 +142,13 @@ test('preparation rebases on approved plan and reservations release safely', { s
     const duplicateCurrent=await user('/preparations','POST',{sourcePlanId:linkedPlan.data.id,sourcePlanRevision:2,nodes:[{...newMealNode,id:randomUUID()}],edges:[]});assert.equal(duplicateCurrent.status,409,JSON.stringify(duplicateCurrent));
     const staleClaim=await user('/preparations','POST',{sourcePlanId:linkedPlan.data.id,sourcePlanRevision:2,nodes:[{...sameRecipe,id:randomUUID(),mealId:mealId2}],edges:[]});assert.equal(staleClaim.status,201,JSON.stringify(staleClaim));
     const preserved=await user(`/preparations/${linked.data.id}`,'PUT',{...linkedBody,revision:1,sourcePlanRevision:2,nodes:completedLinked});assert.equal(preserved.status,200,JSON.stringify(preserved));assert.equal(preserved.data.nodes[0].recipeVersion,1);assert.equal(preserved.data.nodes[0].mealId,mealId);
+    const increasedData={...revisedData,meals:revisedData.meals.map(m=>m.id===mealId2?{...m,portions:'6'}:m)};
+    const increased=await user(`/plans/${linkedPlan.data.id}`,'PUT',{revision:2,data:increasedData});assert.equal(increased.status,200,JSON.stringify(increased));
+    assert.equal((await user(`/plans/${linkedPlan.data.id}/approve`,'POST',{revision:3})).status,201);
+    const beforeRebase=staleClaim.data.nodes;
+    const tooSmall=await user(`/preparations/${staleClaim.data.id}`,'PUT',{sourcePlanId:linkedPlan.data.id,sourcePlanRevision:3,revision:1,nodes:beforeRebase,edges:[]});assert.equal(tooSmall.status,409,JSON.stringify(tooSmall));
+    const adjusted=await user(`/preparations/${staleClaim.data.id}`,'PUT',{sourcePlanId:linkedPlan.data.id,sourcePlanRevision:3,revision:1,nodes:beforeRebase.map(n=>({...n,targetPortions:'6'})),edges:[]});assert.equal(adjusted.status,200,JSON.stringify(adjusted));assert.equal(adjusted.data.nodes[0].targetPortions,'6');
+    const extra=await user('/preparations','POST',{sourcePlanId:linkedPlan.data.id,sourcePlanRevision:3,nodes:[{...newMealNode,id:randomUUID(),targetPortions:'2.5'}],edges:[]});assert.equal(extra.status,201,JSON.stringify(extra));
     const completed=[{...source,status:'completed',actualPortions:'4'},target];
     await owner.query('UPDATE preparation_graphs SET nodes=$2 WHERE id=$1',[unknown.data.id,JSON.stringify(completed)]);
     const frozen=await user(`/preparations/${unknown.data.id}`,'PUT',{...base,revision:2,nodes:completed,edges:[{...edge,replacesIngredientIds:[]}]});assert.equal(frozen.status,409,JSON.stringify(frozen));
