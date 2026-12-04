@@ -42,3 +42,10 @@ test('rescheduling and freezer storage surface timing and defrost conflicts',()=
   nodes[0].defrostAt='2026-12-09T13:00:00Z';
   assert.deepEqual(analyzePreparationGraph(nodes,[edge(ids[2],ids[0],ids[1],'1')]).conflicts,[]);
 });
+
+
+test('impossible timestamps are rejected and storage must precede dependent consumption',()=>{
+  assert.throws(()=>analyzePreparationGraph([node(ids[0],{plannedAt:'2026-02-30T00:00:00Z'})],[]),/timestamp/i);
+  const nodes=[node(ids[0],{plannedAt:'2026-12-09T10:00:00Z',storage:{method:'fridge',storedAt:'2026-12-11T00:00:00Z'}}),node(ids[1])];
+  assert.ok(analyzePreparationGraph(nodes,[edge(ids[2],ids[0],ids[1],'1')]).conflicts.some(c=>c.code==='storage_timing'&&c.targetId===ids[1]));
+});

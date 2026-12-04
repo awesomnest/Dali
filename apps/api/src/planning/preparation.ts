@@ -23,7 +23,13 @@ export type PreparationAnalysis = { conflicts: PreparationConflict[]; releaseRes
 
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 function date(value: unknown): number {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value) || !Number.isFinite(Date.parse(value))) throw new RangeError('Invalid timestamp');
+  if (typeof value !== 'string') throw new RangeError('Invalid timestamp');
+  const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!match) throw new RangeError('Invalid timestamp');
+  const [,y,m,d,h,minute,second,zone]=match;
+  const year=Number(y), month=Number(m), day=Number(d), calendar=new Date(0);
+  calendar.setUTCFullYear(year,month-1,day);
+  if (year<1 || calendar.getUTCFullYear()!==year || calendar.getUTCMonth()!==month-1 || calendar.getUTCDate()!==day || Number(h)>23 || Number(minute)>59 || Number(second)>59 || (zone!=='Z' && (Number(zone.slice(1,3))>23 || Number(zone.slice(4,6))>59)) || !Number.isFinite(Date.parse(value))) throw new RangeError('Invalid timestamp');
   return Date.parse(value);
 }
 function quantity(value: unknown, positive = false): bigint {
@@ -75,6 +81,7 @@ export function analyzePreparationGraph(nodes: PreparationNode[], edges: Prepara
       const target=byId.get(e.targetId)!;
       if (n.status==='cancelled') add({code:'cancelled_dependency',nodeId:id,targetId:target.id});
       if (times.get(id)!>times.get(target.id)!) add({code:'source_not_ready',nodeId:id,targetId:target.id});
+      if (n.storage && date(n.storage.storedAt)>times.get(target.id)!) add({code:'storage_timing',nodeId:id,targetId:target.id});
       if (n.storage?.method==='freezer') {
         if (n.defrostAt===null) add({code:'defrost_required',nodeId:id,targetId:target.id});
         else if (date(n.defrostAt)<date(n.storage.storedAt) || date(n.defrostAt)>times.get(target.id)!) add({code:'defrost_timing',nodeId:id,targetId:target.id});
