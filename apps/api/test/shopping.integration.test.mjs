@@ -1,0 +1,127 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+
+const ownerUrl = process.env.SHOPPING_TEST_OWNER_URL;
+const runtimeUrl = process.env.SHOPPING_TEST_RUNTIME_URL;
+const redisUrl = process.env.SHOPPING_TEST_REDIS_URL;
+const repository = fileURLToPath(new URL('../../../', import.meta.url));
+const api = fileURLToPath(new URL('../', import.meta.url));
+
+function migrate(...args) {
+  return execFileSync('npm', ['run', 'migrate', '--workspace', '@dali/api', '--', ...args], {
+    cwd: repository, env: { ...process.env, DATABASE_URL: ownerUrl }, encoding: 'utf8',
+  });
+}
+
+async function migrateStage(throughInventory) {
+  const stage = await mkdtemp(join(tmpdir(), 'dali-e11-migrations-'));
+  try {
+    await mkdir(join(stage, 'migrations'));
+    await cp(join(api, 'prisma/schema.prisma'), join(stage, 'schema.prisma'));
+    for (const name of await readdir(join(api, 'prisma/migrations'))) {
+      if (/^\d{14}_/.test(name) && name >= '20261204130000_shopping') continue;
+      await cp(join(api, 'prisma/migrations', name), join(stage, 'migrations', name), { recursive: true });
+    }
+    const config = join(stage, 'prisma.config.ts');
+    await writeFile(config, "export default { schema: 'schema.prisma', migrations: { path: 'migrations' }, datasource: { url: process.env.DATABASE_URL } };\n");
+    migrate('--config', config);
+  } finally {
+    await rm(stage, { recursive: true, force: true });
+  }
+}
+
+async function availablePort() {
+  const listener = createServer();
+  await new Promise(resolve => listener.listen(0, '127.0.0.1', resolve));
+  const port = listener.address().port;
+  await new Promise(resolve => listener.close(resolve));
+  return port;
+}
+
+function client(base, cookies = {}) {
+  const jar = { ...cookies };
+  return async (path, method = 'GET', body, csrf = true) => {
+    const headers = { cookie: Object.entries(jar).map(([key, value]) => `${key}=${value}`).join('; ') };
+    if (csrf && method !== 'GET' && jar.dali_csrf) headers['x-csrf-token'] = jar.dali_csrf;
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    const response = await fetch(base + path, { method, headers, body: JSON.stringify(body) });
+    for (const cookie of response.headers.getSetCookie()) {
+      const [pair] = cookie.split(';');
+      const [key, value] = pair.split('=');
+      jar[key] = value;
+    }
+    return { status: response.status, data: await response.json() };
+  };
+}
+
+async function seedSession(owner, role) {
+  const id = randomUUID();
+  const access = createHash('sha256').update(id).digest('hex');
+  const digest = value => createHash('sha256').update(value).digest('hex');
+  await owner.query('INSERT INTO users (id,email,password_hash,role) VALUES ($1,$2,$3,$4)',
+    [id, role.toLowerCase() + '-' + id + '@example.invalid', 'unused-test-session-hash', role]);
+  await owner.query(`
+    INSERT INTO auth_sessions (id,family_id,user_id,token_hash,access_hash,access_expires_at,expires_at,family_expires_at)
+    VALUES ($1,$2,$3,$4,$5,now()+interval '15 minutes',now()+interval '7 days',now()+interval '30 days')`,
+  [randomUUID(), randomUUID(), id, digest(randomUUID()), digest(access)]);
+  return { id, access };
+}
+
+async function startServer() {
+  const port = await availablePort();
+  const base = `http://127.0.0.1:${port}`;
+  const server = spawn(process.execPath, ['dist/main.js'], {
+    cwd: api,
+    env: {
+      ...process.env, DATABASE_URL: runtimeUrl, REDIS_URL: redisUrl, API_HOST: '127.0.0.1', API_PORT: String(port),
+      NODE_ENV: 'test', COOKIE_SECURE: 'false', PRIVACY_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+    },
+    stdio: 'ignore',
+  });
+
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try { if ((await fetch(base + '/ready')).ok) return { base, server }; } catch { /* Starting. */ }
+    if (server.exitCode !== null) break;
+    await delay(100);
+  }
+  server.kill('SIGTERM');
+  throw new Error('API did not start');
+}
+
+test('shopping upgrade, revisions, purchases and idempotency', { skip: !ownerUrl || !runtimeUrl || !redisUrl, timeout: 90000 }, async () => {
+ const owner=new pg.Client({connectionString:ownerUrl}),runtime=new pg.Client({connectionString:runtimeUrl});let server;
+ try {
+  await owner.connect();await migrateStage();const adult=await seedSession(owner,'ADULT'),child=await seedSession(owner,'CHILD'),admin=await seedSession(owner,'ADMIN');const recipeId=randomUUID(),planId=randomUUID(),mealId=randomUUID(),flexId=randomUUID(),ingredientId='d4110000-0000-4000-8000-000000000001';
+  await owner.query('INSERT INTO recipes(id,state,current_version) VALUES($1,$2,1)',[recipeId,'accepted']);await owner.query('INSERT INTO recipe_versions(recipe_id,version,data,actor_id) VALUES($1,1,$2,$3)',[recipeId,JSON.stringify({title:'Synthetic pasta',basePortions:'4',ingredients:[{ingredientId,quantity:'400',unit:'g',scaling:{mode:'linear'}}]}),adult.id]);
+  await owner.query('UPDATE household_settings SET "values"=$1',[JSON.stringify({kitchen:{storage:[{name:'Fridge',type:'fridge'}]}})]);
+  const productId=randomUUID(),variantId=randomUUID();await owner.query('INSERT INTO catalogue_products(id,data) VALUES($1,$2)',[productId,JSON.stringify({name:'Preferred pasta',brand:'Synthetic'})]);await owner.query('INSERT INTO catalogue_variants(id,data,product_id,ingredient_id) VALUES($1,$2,$3,$4)',[variantId,JSON.stringify({mappingStatus:'confirmed'}),productId,ingredientId]);await owner.query('UPDATE household_settings SET "values"=$1',[JSON.stringify({kitchen:{storage:[{name:'Fridge',type:'fridge'}]},purchasing:{stores:[{name:'Local primary',kind:'primary'}],preferredProducts:[{product:'Preferred pasta',brand:'Synthetic'}],staples:[]}})]);
+  const data={startDate:'2026-12-07',endDate:'2026-12-13',mode:'flexible',shoppingDays:[1],weeklyShoppingOverrides:[],meals:[{id:mealId,recipeId,recipeVersion:1,portions:'4',kind:'scheduled'},{id:flexId,recipeId,recipeVersion:1,portions:'4',kind:'flexible'}],recurrences:[],repetitionRules:[]};await owner.query('INSERT INTO meal_plans(id,current_revision,approved_revision,updated_by) VALUES($1,1,1,$2)',[planId,adult.id]);await owner.query('INSERT INTO meal_plan_revisions(plan_id,revision,data,actor_id) VALUES($1,1,$2,$3)',[planId,JSON.stringify(data),adult.id]);
+  assert.match(migrate(),/20261204130000_shopping/);execFileSync(process.execPath,['deploy/postgres/grant-runtime.mjs'],{cwd:repository,env:{...process.env,DATABASE_URL:ownerUrl}});await runtime.connect();await assert.rejects(runtime.query('DELETE FROM shopping_purchase_events'),{code:'42501'});
+  const live=await startServer();server=live.server;const user=client(live.base,{dali_session:adult.access}),restricted=client(live.base,{dali_session:child.access}),administrator=client(live.base,{dali_session:admin.access});await user('/auth/csrf');await restricted('/auth/csrf');await administrator('/auth/csrf');assert.equal((await restricted('/shopping/lists')).status,403);
+  assert.equal((await user('/inventory/events','POST',{idempotencyKey:'opening',kind:'opening',ingredientId,variantId:null,location:'Fridge',unit:'g',quantity:'100',confidence:'exact',uncertainty:'',reason:'count',source:'manual'})).status,201);
+  const created=await user('/shopping/lists','POST',{sourcePlanId:planId,flexibleUsage:[{mealId:flexId,portions:'2'}]});assert.equal(created.status,201,JSON.stringify(created));assert.equal(created.data.items.length,1);assert.equal(Number(created.data.items[0].quantity),500);assert.equal(created.data.items[0].store,'Local primary');assert.equal(created.data.items[0].productId,productId);assert.equal(created.data.items[0].variantId,variantId);
+  const line={...created.data.items[0],quantity:'650',overridden:true,store:'Local'};const saved=await user(`/shopping/lists/${created.data.id}`,'PUT',{revision:1,items:[line]});assert.equal(saved.status,200,JSON.stringify(saved));assert.equal((await user(`/shopping/lists/${created.data.id}`,'PUT',{revision:1,items:[line]})).status,409);
+  const recalculated=await user(`/shopping/lists/${created.data.id}/recalculate`,'POST',{revision:2,flexibleUsage:[{mealId:flexId,portions:'2'}]});assert.equal(recalculated.status,201,JSON.stringify(recalculated));assert.equal(recalculated.data.items[0].quantity,'650');assert.equal(recalculated.data.items[0].store,'Local');
+  const confirm={idempotencyKey:'purchase-1',revision:3,items:[{itemId:line.id,ingredientId,variantId:null,location:'Fridge',unit:'g',quantity:'620',unavailable:false}]};const result=await user(`/shopping/lists/${created.data.id}/confirm`,'POST',confirm);assert.equal(result.status,201,JSON.stringify(result));assert.equal(result.data.events[0].quantity,'620.000000');const retry=await user(`/shopping/lists/${created.data.id}/confirm`,'POST',confirm);assert.equal(retry.status,201);assert.equal(retry.data.events[0].eventId,result.data.events[0].eventId);assert.equal((await user(`/shopping/lists/${created.data.id}/confirm`,'POST',{...confirm,idempotencyKey:'different',revision:4})).status,409);assert.equal(Number((await owner.query('SELECT SUM(delta) AS total FROM inventory_events WHERE ingredient_id=$1',[ingredientId])).rows[0].total),720);
+  const feedData=(lineId)=>({lineId,lineVersion:1,updatedAt:'2026-12-03T00:00:00Z',deleted:false,receiptId:randomUUID(),productId:randomUUID(),variantId:null,classification:'food',quantity:'0.5',unit:'KG',merchantId:null,merchantLabel:null,purchaseDate:'2026-12-03'});
+  const importFirst=randomUUID(),importEvent=randomUUID();await owner.query(`INSERT INTO inventory_events(id,command_key,actor_id,kind,ingredient_id,location,unit,delta,confidence,uncertainty,reason,source) VALUES($1,$2,$3,'purchase',$4,'Fridge','g',500,'exact','','Synthetic import','monet')`,[importEvent,'imported',admin.id,ingredientId]);await owner.query(`INSERT INTO monet_purchase_reviews(line_id,line_version,updated_at,data,applied_version,applied_ingredient_id,applied_location,applied_unit,applied_quantity,last_event_id) VALUES($1,1,now(),$2,1,$3,'Fridge','g',500,$4)`,[importFirst,JSON.stringify(feedData(importFirst)),ingredientId,importEvent]);
+  const importList=await administrator('/shopping/lists','POST',{sourcePlanId:null,flexibleUsage:[]});const before=Number((await owner.query('SELECT SUM(delta) AS total FROM inventory_events WHERE ingredient_id=$1',[ingredientId])).rows[0].total);const importedConfirm=await administrator(`/shopping/lists/${importList.data.id}/confirm`,'POST',{idempotencyKey:'import-first',revision:1,items:[{itemId:null,ingredientId,variantId:null,location:'Fridge',unit:'g',quantity:'500',unavailable:false,monetLineId:importFirst}]});assert.equal(importedConfirm.status,201,JSON.stringify(importedConfirm));assert.equal(Number((await owner.query('SELECT SUM(delta) AS total FROM inventory_events WHERE ingredient_id=$1',[ingredientId])).rows[0].total),before);
+  const localList=await administrator('/shopping/lists','POST',{sourcePlanId:null,flexibleUsage:[]});const localConfirm=await administrator(`/shopping/lists/${localList.data.id}/confirm`,'POST',{idempotencyKey:'local-first',revision:1,items:[{itemId:null,ingredientId,variantId:null,location:'Fridge',unit:'g',quantity:'500',unavailable:false}]});assert.equal(localConfirm.status,201,JSON.stringify(localConfirm));const localFirst=randomUUID();await owner.query('INSERT INTO monet_purchase_reviews(line_id,line_version,updated_at,data) VALUES($1,1,now(),$2)',[localFirst,JSON.stringify(feedData(localFirst))]);const afterLocal=Number((await owner.query('SELECT SUM(delta) AS total FROM inventory_events WHERE ingredient_id=$1',[ingredientId])).rows[0].total);const linked=await administrator(`/monet/review/${localFirst}/link`,'POST',{eventId:localConfirm.data.events[0].eventId,confirmed:true});assert.equal(linked.status,201,JSON.stringify(linked));assert.equal(Number((await owner.query('SELECT SUM(delta) AS total FROM inventory_events WHERE ingredient_id=$1',[ingredientId])).rows[0].total),afterLocal);
+  const roast=randomUUID(),wrap=randomUUID(),graphPlan=randomUUID(),roastNode=randomUUID(),wrapNode=randomUUID(),wrapMeal=randomUUID(),garlic='d4110000-0000-4000-8000-000000000003',eggs='d4110000-0000-4000-8000-000000000002';
+  for(const [id,title,ingredients] of [[roast,'Roast',[{ingredientId:garlic,quantity:'400',unit:'g',scaling:{mode:'linear'}}]],[wrap,'Wrap',[{ingredientId:garlic,quantity:'400',unit:'g',scaling:{mode:'linear'}},{ingredientId:eggs,quantity:'4',unit:'piece',scaling:{mode:'linear'}}]]]){await owner.query('INSERT INTO recipes(id,state,current_version) VALUES($1,$2,1)',[id,'accepted']);await owner.query('INSERT INTO recipe_versions(recipe_id,version,data,actor_id) VALUES($1,1,$2,$3)',[id,JSON.stringify({title,basePortions:'4',ingredients}),adult.id]);}
+  const graphData={...data,meals:[{id:wrapMeal,recipeId:wrap,recipeVersion:1,portions:'4',kind:'scheduled'}],recurrences:[{id:randomUUID(),kind:'purchase',targetId:eggs,mealTypeId:null,anchorDate:'2026-12-07',intervalWeeks:1,weekdays:[1],months:[],defaultPortions:'2',priority:'required',exceptions:[]} ]};await owner.query('INSERT INTO meal_plans(id,current_revision,approved_revision,updated_by) VALUES($1,1,1,$2)',[graphPlan,adult.id]);await owner.query('INSERT INTO meal_plan_revisions(plan_id,revision,data,actor_id) VALUES($1,1,$2,$3)',[graphPlan,JSON.stringify(graphData),adult.id]);
+  await owner.query('INSERT INTO preparation_graphs(id,revision,source_plan_id,source_plan_revision,nodes,edges,actor_id) VALUES($1,1,$2,1,$3,$4,$5)',[randomUUID(),graphPlan,JSON.stringify([{id:roastNode,recipeId:roast,recipeVersion:1,targetPortions:'4',actualPortions:null,status:'planned'},{id:wrapNode,recipeId:wrap,recipeVersion:1,targetPortions:'4',actualPortions:null,status:'planned'}]),JSON.stringify([{id:randomUUID(),sourceId:roastNode,targetId:wrapNode,quantity:'2',replacesIngredientIds:[garlic]}]),adult.id]);
+  const generated=await user('/shopping/lists','POST',{sourcePlanId:graphPlan,flexibleUsage:[]});assert.equal(generated.status,201,JSON.stringify(generated));assert.equal(Number(generated.data.items.find(i=>i.ingredientId===garlic).quantity),400);assert.equal(Number(generated.data.items.find(i=>i.ingredientId===eggs).quantity),6);
+  const overridden={...generated.data.items.find(i=>i.ingredientId===garlic),quantity:'450',store:'Preferred',overridden:true};assert.equal((await user(`/shopping/lists/${generated.data.id}`,'PUT',{revision:1,items:[overridden]})).status,200);const changed={...graphData,meals:[],recurrences:[]};await owner.query('DELETE FROM preparation_graphs WHERE source_plan_id=$1',[graphPlan]);await owner.query('INSERT INTO meal_plan_revisions(plan_id,revision,data,actor_id) VALUES($1,2,$2,$3)',[graphPlan,JSON.stringify(changed),adult.id]);await owner.query('UPDATE meal_plans SET current_revision=2,approved_revision=2 WHERE id=$1',[graphPlan]);const replanned=await user(`/shopping/lists/${generated.data.id}/recalculate`,'POST',{revision:2,flexibleUsage:[]});assert.equal(replanned.status,201,JSON.stringify(replanned));assert.equal(replanned.data.items.find(i=>i.id===overridden.id).quantity,'450');assert.equal(replanned.data.items.find(i=>i.id===overridden.id).generatedQuantity,'0');
+  const standalone=await user('/shopping/lists','POST',{sourcePlanId:null,flexibleUsage:[]});assert.equal(standalone.status,201);const unexpected=await user(`/shopping/lists/${standalone.data.id}/confirm`,'POST',{idempotencyKey:'unexpected',revision:1,items:[{itemId:null,ingredientId,variantId:null,location:'Fridge',unit:'g',quantity:'10',unavailable:false}]});assert.equal(unexpected.status,201,JSON.stringify(unexpected));
+ } finally {server?.kill('SIGTERM');await runtime.end().catch(()=>{});await owner.end().catch(()=>{});}
+});
