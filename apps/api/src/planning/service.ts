@@ -65,9 +65,18 @@ export function parsePlan(input:unknown):PlanData {
   const repetitionRules:Repetition[]=((data.repetitionRules ?? []) as unknown[]).map(raw=>{const r=object(raw,['recipeId','maxPerWeek','severity']);if(!Number.isInteger(r.maxPerWeek)||(r.maxPerWeek as number)<1||(r.maxPerWeek as number)>100||(r.severity!=='hard'&&r.severity!=='soft')) throw new BadRequestException('Invalid repetition rule');return {recipeId:uuid(r.recipeId),maxPerWeek:r.maxPerWeek as number,severity:r.severity};});
   return {startDate,endDate,mode:data.mode,shoppingDays:data.shoppingDays as number[],weeklyShoppingOverrides:overrides,meals,recurrences,repetitionRules};
 }
-async function validateReferences(db:Db,data:PlanData) {
-  const {rows}=await db.query<{types:{id:string}[]}>('SELECT types FROM plan_meal_types WHERE id=true');
+export function validateMealTypeModes(data:PlanData,types:{id:string;mode?:string}[],previous?:PlanData) {
+  const prior=new Map((previous?.meals ?? []).map(meal=>[meal.id,meal.mealTypeId]));
+  const modesById=new Map(types.map(type=>[type.id,type.mode ?? 'scheduled']));
+  for(const meal of data.meals) {
+    if(prior.get(meal.id)===meal.mealTypeId) continue;
+    if(['disabled','staples'].includes(modesById.get(meal.mealTypeId) ?? '')) throw new BadRequestException('Meal type does not allow new meals');
+  }
+}
+async function validateReferences(db:Db,data:PlanData,previous?:PlanData,checkModes=false) {
+  const {rows}=await db.query<{types:{id:string;mode?:string}[]}>('SELECT types FROM plan_meal_types WHERE id=true');
   const typeIds=new Set(rows[0].types.map(t=>t.id));
+  if(checkModes)validateMealTypeModes(data,rows[0].types,previous);
   if(data.meals.some(m=>!typeIds.has(m.mealTypeId))||data.recurrences.some(r=>r.mealTypeId!==null&&!typeIds.has(r.mealTypeId))) throw new BadRequestException('Unknown meal type');
   const members=new Set(data.meals.flatMap(m=>m.attendance?.memberIds ?? []));
   if(members.size){const found=await db.query('SELECT id FROM household_members WHERE id=ANY($1::uuid[])',[[...members]]);if(found.rowCount!==members.size)throw new BadRequestException('Unknown member');}
@@ -102,14 +111,15 @@ export async function getPlan(id:string,db:Db=pool,withHistory=true) {
 export async function createPlan(db:pg.PoolClient,actor:string,input:unknown) {
   const body=object(input,['data']);const raw=object(body.data,['startDate','endDate','mode','shoppingDays','weeklyShoppingOverrides','meals','recurrences','repetitionRules']);
   if(raw.shoppingDays===undefined){const result=await db.query(`SELECT COALESCE("values"->'purchasing'->'shoppingDays','[]'::jsonb) AS days FROM household_settings WHERE household_id=1`);raw.shoppingDays=result.rows[0]?.days ?? [];}
-  const data=parsePlan(raw);await validateReferences(db,data);const id=randomUUID();
+  const data=parsePlan(raw);await validateReferences(db,data,undefined,true);const id=randomUUID();
   await db.query('INSERT INTO meal_plans(id,current_revision,updated_by) VALUES($1,1,$2)',[id,actor]);
   await db.query('INSERT INTO meal_plan_revisions(plan_id,revision,data,actor_id) VALUES($1,1,$2,$3)',[id,JSON.stringify(data),actor]);return getPlan(id,db,false);
 }
 export async function editPlan(db:pg.PoolClient,actor:string,id:string,input:unknown) {
   const body=object(input,['revision','data']);if(!Number.isInteger(body.revision)||(body.revision as number)<1)throw new BadRequestException('Invalid revision');
   const found=await db.query<{current_revision:number}>('SELECT current_revision FROM meal_plans WHERE id=$1 FOR UPDATE',[id]);if(!found.rowCount)throw new NotFoundException('Plan not found');if(found.rows[0].current_revision!==body.revision)throw new ConflictException('Plan changed, reload');
-  const data=parsePlan(body.data);await validateReferences(db,data);const next=found.rows[0].current_revision+1;
+  const previous=await getPlan(id,db,false);
+  const data=parsePlan(body.data);await validateReferences(db,data,previous.data as PlanData,true);const next=found.rows[0].current_revision+1;
   await db.query('INSERT INTO meal_plan_revisions(plan_id,revision,data,actor_id) VALUES($1,$2,$3,$4)',[id,next,JSON.stringify(data),actor]);
   await db.query('UPDATE meal_plans SET current_revision=$2,updated_by=$3,updated_at=now() WHERE id=$1',[id,next,actor]);return getPlan(id,db,false);
 }

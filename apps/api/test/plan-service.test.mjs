@@ -29,3 +29,21 @@ test('plan response derives scoped attendance from current profiles without muta
   value.meals[0].attendance.eatingOut=true;
   assert.deepEqual((await getPlan(randomUUID(),db,false)).attendanceSummaries,[{mealId:value.meals[0].id,headcount:0,portions:'0.000000'}]);
 });
+
+test('inactive meal types block new or reassigned meals while preserving existing ones',async()=>{
+  const {validateMealTypeModes}=await import('../dist/planning/service.js');
+  const active=randomUUID(), inactive=randomUUID(), staples=randomUUID();
+  const types=[{id:active,mode:'scheduled'},{id:inactive,mode:'disabled'},{id:staples,mode:'staples'}];
+  const data=parsePlan(plan());
+  data.meals[0].mealTypeId=inactive;
+  assert.throws(()=>validateMealTypeModes(data,types));
+  const previous=structuredClone(data);
+  data.meals[0].note='Changed while preserving existing meal';
+  assert.doesNotThrow(()=>validateMealTypeModes(data,types,previous));
+  data.meals[0].mealTypeId=staples;
+  assert.throws(()=>validateMealTypeModes(data,types,previous));
+  data.meals[0].mealTypeId=active;
+  assert.doesNotThrow(()=>validateMealTypeModes(data,types,previous));
+  data.meals.push({...data.meals[0],id:randomUUID(),mealTypeId:inactive});
+  assert.throws(()=>validateMealTypeModes(data,types,previous));
+});
