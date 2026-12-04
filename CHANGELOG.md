@@ -5,6 +5,7 @@ All notable changes are documented here following [Keep a Changelog 1.1.0](https
 ## [Unreleased]
 
 ### Added
+- Record independent adult meal feedback and reheating notes, with local-date cooking history and rating-aware discovery.
 - Calculate and edit shared shopping lists, confirm actual purchases, review stock exceptions and discover recipes locally.
 - Plan reusable preparations and record cooking executions with fixed-precision portions, attendance, inventory deductions and compensating corrections.
 - Add revisioned household meal plans with flexible choices, recurrence and collaborative approval.

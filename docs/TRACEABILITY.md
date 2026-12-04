@@ -42,8 +42,8 @@ Initial state: all implementation and tests pending. Update the row with PR, tes
 | SHP-002 | [E4.3](milestones/M4_MANUAL_PLANNING.md) | In progress | [Shopping integration](../apps/api/test/shopping.integration.test.mjs) exercises actual purchases, retries and both MONET reconciliation orders with synthetic data. |
 | INV-006 | [E4.3](milestones/M4_MANUAL_PLANNING.md) | In progress | [Discovery integration](../apps/api/test/discovery.integration.test.mjs) covers stock checks, variants, concurrency, authorization and audited corrections. |
 | RCP-005 | [E4.3](milestones/M4_MANUAL_PLANNING.md) | In progress | [Discovery tests](../apps/api/test/discovery-domain.test.mjs) cover local matching and missing quantities; feedback ratings require E4.4 integration. |
-| FDB-001 | [E4.4](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
-| FDB-002 | [E4.4](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
+| FDB-001 | [E4.4](milestones/M4_MANUAL_PLANNING.md) | In progress | [Feedback integration](../apps/api/test/feedback.integration.test.mjs) exercises independent adult responses, pending state, absent member observations, reheating and permissions. Non-login members do not rate; adults record observations. |
+| FDB-002 | [E4.4](milestones/M4_MANUAL_PLANNING.md) | In progress | [Feedback history integration](../apps/api/test/feedback-history.integration.test.mjs) covers pinned recipe history, independent scores, explicit signals, corrected executions and local-week provenance. |
 | CAL-001 | [E5.1](milestones/M5_INTEGRATIONS.md) | Planned | Pending |
 | CAL-002 | [E5.1](milestones/M5_INTEGRATIONS.md) | Planned | Pending |
 | CAL-003 | [E5.1](milestones/M5_INTEGRATIONS.md) | Planned | Pending |
