@@ -1,6 +1,6 @@
 import { authenticatedRead, authenticatedWrite } from '../auth';
 
-export interface ShoppingItem {id:string;ingredientId:string;variantId:string|null;location:string;unit:string;quantity:string;generatedQuantity:string|null;source:'generated'|'manual';checked:boolean;store:string;productId:string|null;overridden:boolean;recurrences?:{ruleId:string;date:string;confirmation:'required'|'optional'}[]}
+export interface ShoppingItem {id:string;ingredientId:string;variantId:string|null;location:string;unit:string;quantity:string;generatedQuantity:string|null;source:'generated'|'manual';checked:boolean;unavailable?:boolean;store:string;productId:string|null;overridden:boolean;recurrences?:{ruleId:string;date:string;confirmation:'required'|'optional'}[]}
 export interface ShoppingList {id:string;revision:number;sourcePlanId:string|null;sourcePlanRevision:number|null;needsRevalidation:boolean;items:ShoppingItem[];warnings:string[];flexibleUsage:FlexibleUsage[];purchasedItemIds?:string[]}
 export interface FlexibleUsage {mealId:string;portions:string}
 export interface ActualItem {itemId:string|null;ingredientId:string;variantId:string|null;location:string;unit:string;quantity:string;unavailable:boolean}
