@@ -84,3 +84,24 @@ test('linked cooking uses the approved meal, attendance and pinned recipe versio
 });
 
 test('actual ingredient override records a named substitution and reason',async({page})=>{const calls=await open(page,'ADULT','substitution');await page.getByRole('button',{name:'Preparation and cooking'}).press('Enter');const panel=page.getByRole('region',{name:'Preparation and cooking'}),form=panel.locator('form').last();await form.getByRole('combobox',{name:'Recipe'}).selectOption({label:'Roast'});await form.getByRole('button',{name:'Add ingredient from stock'}).press('Enter');const item=form.getByRole('group',{name:'Actual ingredients and substitutions 1'});await item.getByLabel('Recipe ingredient being used or replaced').selectOption(ingredientId);await expect(item.getByLabel('Reason for substitution')).toBeVisible();await item.getByLabel('Reason for substitution').fill('Pasta unavailable');await item.getByLabel('Quantity').fill('80');await form.getByRole('button',{name:'Confirm cooking'}).press('Enter');await expect(panel.getByText('Cooking confirmed.')).toBeVisible();const request=calls.find(c=>c.method==='POST'&&c.path==='/api/executions').body;expect(request.ingredients[0]).toMatchObject({ingredientId:substituteId,recipeIngredientId:ingredientId,quantity:'80',unit:'g',substitutionReason:'Pasta unavailable'});});
+
+test.describe('execution local time',()=>{
+ test.use({timezoneId:'Europe/Bratislava'});
+ test('sends the entered date with its real local UTC offset',async({page})=>{
+  const calls=await open(page);await page.getByRole('button',{name:'Preparation and cooking'}).press('Enter');
+  const panel=page.getByRole('region',{name:'Preparation and cooking'}), cooking=panel.locator('form').last();
+  await cooking.getByRole('combobox',{name:'Recipe'}).selectOption({label:'Roast'});
+  await cooking.getByLabel('Cooking time').fill('2026-03-29T02:30');
+  await cooking.getByRole('button',{name:'Confirm cooking'}).press('Enter');
+  await expect(panel.getByRole('alert')).toBeVisible();
+  expect(calls.some(c=>c.method==='POST'&&c.path==='/api/executions')).toBe(false);
+  await cooking.getByLabel('Cooking time').fill('2026-01-05T00:15');
+  await cooking.getByRole('button',{name:'Confirm cooking'}).press('Enter');
+  await expect.poll(()=>calls.some(c=>c.method==='POST'&&c.path==='/api/executions')).toBe(true);
+  expect(calls.find(c=>c.method==='POST'&&c.path==='/api/executions').body.occurredAt).toBe('2026-01-05T00:15:00+01:00');
+  await cooking.getByLabel('Cooking time').fill('2026-07-05T00:15');
+  await cooking.getByRole('button',{name:'Confirm cooking'}).press('Enter');
+  await expect.poll(()=>calls.filter(c=>c.method==='POST'&&c.path==='/api/executions').length).toBe(2);
+  expect(calls.filter(c=>c.method==='POST'&&c.path==='/api/executions')[1].body.occurredAt).toBe('2026-07-05T00:15:00+02:00');
+ });
+});
