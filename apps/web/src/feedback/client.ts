@@ -8,7 +8,7 @@ export interface Pending {executionId:string;recipeId:string;recipeVersion:numbe
 export interface Entry {actorId:string;revision:number;quick:{enjoyment:number;cookAgain:CookAgain};details:Details}
 export interface Reheating {actorId:string;storageMethod:string;quality:number|null;comments:string;observedAt:string}
 export interface FeedbackRecord {executionId:string;recipeId:string;recipeVersion:number;occurredAt:string;corrected:boolean;participation:{memberId:string;status:string}[];feedback:Entry[];reheatings:Reheating[]}
-export interface HistoryItem {executionId:string;recipeId:string;recipeVersion:number;occurredAt:string;corrected:boolean;mealTypeId:string|null;participation:{memberId:string;status:string}[];favourite:boolean;rejected:boolean;ratings:{actorId:string;enjoyment:number;cookAgain:CookAgain;details:Details}[]}
+export interface HistoryItem {executionId:string;recipeId:string;recipeVersion:number;occurredAt:string;corrected:boolean;localDate:string|null;utcOffsetMinutes:number|null;mealTypeId:string|null;participation:{memberId:string;status:string}[];favourite:boolean;rejected:boolean;ratings:{actorId:string;enjoyment:number;cookAgain:CookAgain;details:Details}[]}
 export interface History {items:HistoryItem[];recipes:{recipeId:string;executionCount:number;lastExecutedAt:string;enjoyment:{sum:number;count:number};taste:{sum:number;count:number};cleanup:{sum:number;count:number};negativeCount:number;favourite:boolean;rejected:boolean}[]}
 export const feedbackApi={
  pending:()=>authenticatedRead<Pending[]>('feedback/pending'),
