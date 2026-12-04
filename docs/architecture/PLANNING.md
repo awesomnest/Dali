@@ -1,0 +1,7 @@
+# Manual planning contracts
+
+A household plan has an editable period and shopping schedule and an immutable sequence of revisions. An adult approves a specific revision; later edits preserve that approval and set `needsRevalidation`. Optimistic revision checks reject stale edits and approvals. Downstream preparation and shopping must compare their source plan revision before use and revalidate without discarding manual edits; those integrations are delivered in E4.2 and E4.3. Notification delivery remains in its scheduled milestone.
+
+Shopping weekdays use ISO numbering (Monday 1 through Sunday 7). Recurrence weekdays use JavaScript numbering (Sunday 0 through Saturday 6). Rules retain defaults when a dated exception is saved. Flexible choices are not treated as cooked unless explicitly marked used. Attendance totals are calculated from current household profiles and explicitly selected guests; historical snapshots of a profile's portion equivalent are not implied by these derived totals.
+
+Plans, comments, histories and mutations require an adult household session. Mutations use the existing CSRF and atomic audit patterns. This capability remains usable with MONET disconnected and does not require internet access.

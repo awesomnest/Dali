@@ -32,9 +32,9 @@ Initial state: all implementation and tests pending. Update the row with PR, tes
 | MON-003 | [E3.1](milestones/M3_MONET.md) | In review | [Reconciliation integration](../apps/api/test/monet-reconcile.integration.test.mjs) covers both arrival orders, explicit links, competing claims and compensations. Automatic matching by product/store/date and generated shopping integration remain in M4 because local inventory events lack that metadata. |
 | MON-004 | [E3.2](milestones/M3_MONET.md) | In review | [Price tests](../apps/api/test/monet-live-prices.test.mjs) and the isolated MONET 0.4.1 HTTP probe exercise on-demand prices/offers, units, coverage and restart. Missing/incomparable history remains unknown; offer assessment remains in M5. |
 | MON-005 | [E3.2](milestones/M3_MONET.md) | In review | [MONET 0.4.1 contract](milestones/M3_MONET_LIVE_CONTRACT.md) and [generated response/OpenAPI tests](../apps/api/test/monet-041-contract.test.mjs) verify revision 92e4695. The isolated live HTTP probe exercised the real MONET API using synthetic data and a revoked service token. |
-| PLN-001 | [E4.1](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
-| PLN-002 | [E4.1](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
-| PLN-003 | [E4.1](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
+| PLN-001 | [E4.1](milestones/M4_MANUAL_PLANNING.md) | In progress | [Planning service tests](../apps/api/test/plan-service.test.mjs) and [browser checks](../tests/e2e/plans.spec.mjs) cover plans, flexible usage, and shopping overrides. Mode behavior and end-to-end usage history require further verification. |
+| PLN-002 | [E4.1](milestones/M4_MANUAL_PLANNING.md) | In progress | [Recurrence and attendance tests](../apps/api/test/plan-recurrence.test.mjs) cover weekday, seasonal and exceptional occurrences, conflict severity, and meal-specific attendance. Purchase fulfillment depends on E4.3. |
+| PLN-003 | [E4.1](milestones/M4_MANUAL_PLANNING.md) | In progress | [Planning integration](../apps/api/test/plans.integration.test.mjs) verifies two-adult concurrent edits, one-adult approval, conflict rejection, revision history and audit. Downstream reservation/list revalidation belongs to E4.2/E4.3; notifications remain scheduled for a later milestone. |
 | PLN-004 | [E4.2](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
 | INV-004 | [E4.2](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
 | INV-005 | [E4.2](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
