@@ -68,7 +68,7 @@ async function seedSession(owner, role) {
   const access = createHash('sha256').update(id).digest('hex');
   const digest = value => createHash('sha256').update(value).digest('hex');
   await owner.query('INSERT INTO users (id,email,password_hash,role) VALUES ($1,$2,$3,$4)',
-    [id, role.toLowerCase() + '@example.invalid', 'unused-test-session-hash', role]);
+    [id, role.toLowerCase() + '-' + id + '@example.invalid', 'unused-test-session-hash', role]);
   await owner.query(`
     INSERT INTO auth_sessions (id,family_id,user_id,token_hash,access_hash,access_expires_at,expires_at,family_expires_at)
     VALUES ($1,$2,$3,$4,$5,now()+interval '15 minutes',now()+interval '7 days',now()+interval '30 days')`,
@@ -104,7 +104,7 @@ test('M3 upgrade, household permissions, revision conflicts, approval and audit'
     const member=randomUUID();
     await owner.query("INSERT INTO household_members(id,name,age_group,portion_equivalent,meal_participation,dietary_constraints,dietary_preferences) VALUES($1,'Existing member','adult',1,'{}','{}','{}')",[member]);
     await owner.query('UPDATE household_settings SET "values"=$1',[JSON.stringify({purchasing:{shoppingDays:[2,6]}})]);
-    const adult=await seedSession(owner,'ADULT'), child=await seedSession(owner,'CHILD');
+    const adult=await seedSession(owner,'ADULT'), secondAdult=await seedSession(owner,'ADULT'), child=await seedSession(owner,'CHILD');
     assert.match(migrate(),/20261204100000_plans/);
     assert.equal((await owner.query('SELECT name FROM household_members WHERE id=$1',[member])).rows[0].name,'Existing member');
     execFileSync(process.execPath,['deploy/postgres/grant-runtime.mjs'],{cwd:repository,env:{...process.env,DATABASE_URL:ownerUrl}});
@@ -113,8 +113,8 @@ test('M3 upgrade, household permissions, revision conflicts, approval and audit'
     await assert.rejects(runtime.query('UPDATE meal_plan_approvals SET revision=revision'),{code:'42501'});
     await assert.rejects(runtime.query('DELETE FROM audit_events'),{code:'42501'});
     const live=await startServer(); server=live.server;
-    const user=client(live.base,{dali_session:adult.access}), restricted=client(live.base,{dali_session:child.access});
-    await user('/auth/csrf');await restricted('/auth/csrf');
+    const user=client(live.base,{dali_session:adult.access}), other=client(live.base,{dali_session:secondAdult.access}), restricted=client(live.base,{dali_session:child.access});
+    await user('/auth/csrf');await other('/auth/csrf');await restricted('/auth/csrf');
     assert.equal((await restricted('/plans')).status,403);
     const typeId=randomUUID();
     assert.equal((await user('/plans/meal-types','PUT',{revision:0,types:[{id:typeId,name:'Dinner',mode:'scheduled'}]})).status,200);
@@ -122,10 +122,12 @@ test('M3 upgrade, household permissions, revision conflicts, approval and audit'
     const created=await user('/plans','POST',{data:base}); assert.equal(created.status,201,JSON.stringify(created));
     assert.deepEqual(created.data.data.shoppingDays,[2,6]);const id=created.data.id;
     assert.equal((await restricted(`/plans/${id}/approve`,'POST',{revision:1})).status,403);
-    const edited=await user(`/plans/${id}`,'PUT',{revision:1,data:created.data.data}); assert.equal(edited.status,200,JSON.stringify(edited));
+    const concurrent=await Promise.all([user(`/plans/${id}`,'PUT',{revision:1,data:created.data.data}),other(`/plans/${id}`,'PUT',{revision:1,data:created.data.data})]);
+    assert.deepEqual(concurrent.map(result=>result.status).sort(),[200,409],JSON.stringify(concurrent));
+    const edited=concurrent.find(result=>result.status===200);
     assert.equal((await user(`/plans/${id}`,'PUT',{revision:1,data:created.data.data})).status,409);
     assert.equal((await user(`/plans/${id}/approve`,'POST',{revision:1})).status,409);
-    const approved=await user(`/plans/${id}/approve`,'POST',{revision:2});assert.equal(approved.status,201,JSON.stringify(approved));
+    const approved=await other(`/plans/${id}/approve`,'POST',{revision:2});assert.equal(approved.status,201,JSON.stringify(approved));
     const changed=await user(`/plans/${id}`,'PUT',{revision:2,data:edited.data.data});assert.equal(changed.status,200,JSON.stringify(changed));assert.equal(changed.data.needsRevalidation,true);assert.equal(changed.data.approvedRevision,2);
     const history=await user(`/plans/${id}`);assert.equal(history.data.history.length,3);assert.equal(history.data.approvals.length,1);
     const recipeId=randomUUID();await owner.query("INSERT INTO recipes(id,state,current_version) VALUES($1,'draft',1)",[recipeId]);
