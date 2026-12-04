@@ -3,6 +3,10 @@ datasource db {
 }
 
 model User {
+  updatedPlans MealPlan[]
+  planRevisions MealPlanRevision[]
+  planApprovals MealPlanApproval[]
+  planComments MealPlanComment[]
   monetSchedules MonetSchedule[]
   monetPurchaseLinks MonetPurchaseLink[]
   recipeVersions RecipeVersion[]
@@ -416,4 +420,58 @@ model MonetSchedule {
   nextRun DateTime @default(now()) @map("next_run") @db.Timestamptz(6)
   revision Int @default(0)
   @@map("monet_schedule")
+}
+
+
+model PlanMealTypes {
+  id Boolean @id @default(true)
+  revision Int @default(0)
+  types Json @default("[]") @db.JsonB
+  @@map("plan_meal_types")
+}
+model MealPlan {
+  id String @id @db.Uuid
+  currentRevision Int @map("current_revision")
+  approvedRevision Int? @map("approved_revision")
+  updatedBy String @map("updated_by") @db.Uuid
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updater User @relation(fields:[updatedBy], references:[id], onDelete:NoAction, onUpdate:NoAction)
+  revisions MealPlanRevision[]
+  comments MealPlanComment[]
+  @@map("meal_plans")
+}
+model MealPlanRevision {
+  planId String @map("plan_id") @db.Uuid
+  revision Int
+  data Json @db.JsonB
+  actorId String @map("actor_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  plan MealPlan @relation(fields:[planId], references:[id], onDelete:NoAction, onUpdate:NoAction)
+  actor User @relation(fields:[actorId], references:[id], onDelete:NoAction, onUpdate:NoAction)
+  approvals MealPlanApproval[]
+  comments MealPlanComment[]
+  @@id([planId,revision])
+  @@map("meal_plan_revisions")
+}
+model MealPlanApproval {
+  id String @id @db.Uuid
+  planId String @map("plan_id") @db.Uuid
+  revision Int
+  actorId String @map("actor_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  planRevision MealPlanRevision @relation(fields:[planId,revision], references:[planId,revision], onDelete:NoAction, onUpdate:NoAction)
+  actor User @relation(fields:[actorId], references:[id], onDelete:NoAction, onUpdate:NoAction)
+  @@map("meal_plan_approvals")
+}
+model MealPlanComment {
+  id String @id @db.Uuid
+  planId String @map("plan_id") @db.Uuid
+  revision Int
+  actorId String @map("actor_id") @db.Uuid
+  body String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  plan MealPlan @relation(fields:[planId], references:[id], onDelete:NoAction, onUpdate:NoAction)
+  planRevision MealPlanRevision @relation(fields:[planId,revision], references:[planId,revision], onDelete:NoAction, onUpdate:NoAction)
+  actor User @relation(fields:[actorId], references:[id], onDelete:NoAction, onUpdate:NoAction)
+  @@map("meal_plan_comments")
 }

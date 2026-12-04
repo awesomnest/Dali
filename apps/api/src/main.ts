@@ -15,6 +15,7 @@ import { AuthController, PrivacyController, pool } from './auth.js';
 import { HouseholdController } from './household/controller.js';
 import { SettingsController } from './settings/controller.js';
 import { RecipesController } from './recipes/controller.js';
+import { PlansController } from './planning/controller.js';
 import { MonetController } from './monet.js';
 import { MonetScheduleController } from './monet/schedule-controller.js';
 import { scheduledTick } from './monet/schedule.js';
@@ -85,7 +86,7 @@ class QueueLifecycle implements OnApplicationShutdown, OnModuleInit {
   async onApplicationShutdown(): Promise<void> { if(this.timer) clearInterval(this.timer); if(this.running) await this.running; await Promise.all([queue.close(), pool.end()]); }
 }
 
-@Module({ controllers: [HealthController, AuthController, PrivacyController, HouseholdController, SettingsController, CatalogueController, InventoryController, RecipesController, MonetController, MonetScheduleController, MonetPurchasesController, MonetCatalogueController], providers: [QueueLifecycle] })
+@Module({ controllers: [HealthController, AuthController, PrivacyController, HouseholdController, SettingsController, CatalogueController, InventoryController, RecipesController, PlansController, MonetController, MonetScheduleController, MonetPurchasesController, MonetCatalogueController], providers: [QueueLifecycle] })
 class AppModule {}
 
 async function bootstrap(): Promise<void> {
