@@ -108,7 +108,7 @@ export function attendanceSummary(profiles:{id:string;portionEquivalent:string}[
     }
   }
   let total=0n, present=0;
-  const add=(value:string)=>{if (typeof value!=='string' || !/^\d{1,4}(?:\.\d{1,2})?$/.test(value)) throw new RangeError('Invalid portion equivalent'); const [w,f='']=value.split('.');total+=BigInt(w)*1_000_000n+BigInt(f.padEnd(6,'0'));};
+  const add=(value:string)=>{if (typeof value!=='string' || !/^\d{1,4}(?:\.\d{1,6})?$/.test(value)) throw new RangeError('Invalid portion equivalent'); const [w,f='']=value.split('.');total+=BigInt(w)*1_000_000n+BigInt(f.padEnd(6,'0'));};
   for(const id of selection.memberIds) {const member=members.get(id);if (!member) throw new RangeError('Unknown member');if ((statuses.get(id)??'present')==='present') {add(member.portionEquivalent);present++;}}
   for(const guest of selection.guests) {if (typeof guest.name!=='string'||!guest.name.trim()||guest.name.length>120) throw new RangeError('Invalid guest');add(guest.portionEquivalent);}
   if (selection.eatingOut) return {headcount:0,portions:'0.000000'};

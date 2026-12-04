@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { object, pool } from '../auth.js';
 import { uuid } from '../household/input.js';
-import { validateRecurrences, evaluateConflicts, type Recurrence } from './recurrence.js';
+import { validateRecurrences, evaluateConflicts, attendanceSummary, type Recurrence } from './recurrence.js';
 
 type Db = pg.Pool | pg.PoolClient;
 type Meal = {id:string;mealTypeId:string;kind:'scheduled'|'flexible';used?:boolean;date:string|null;recipeId:string|null;recipeVersion:number|null;portions:string;note:string;attendance?:{memberIds:string[];guests:{name:string;portionEquivalent:string}[];eatingOut:boolean;memberStatuses?:{memberId:string;status:'present'|'absent'|'eating_out'}[]}};
@@ -89,10 +89,15 @@ const selectPlan=`SELECT p.id,p.current_revision AS revision,p.approved_revision
 export async function listPlans() {return (await pool.query(`${selectPlan} ORDER BY r.data->>'startDate',p.id`)).rows;}
 export async function getPlan(id:string,db:Db=pool,withHistory=true) {
   const result=await db.query(`${selectPlan} WHERE p.id=$1`,[id]);if(!result.rowCount)throw new NotFoundException('Plan not found');
-  const record=result.rows[0]; if(!withHistory)return record;
+  const record=result.rows[0];
+  const meals=(record.data as PlanData).meals;
+  const memberIds=[...new Set(meals.flatMap(meal=>meal.attendance?.memberIds ?? []))];
+  const profiles=memberIds.length ? (await db.query<{id:string;portionEquivalent:string}>('SELECT id,portion_equivalent::text AS "portionEquivalent" FROM household_members WHERE id=ANY($1::uuid[])',[memberIds])).rows : [];
+  const attendanceSummaries=meals.flatMap(meal=>meal.attendance ? [{mealId:meal.id,...attendanceSummary(profiles,meal.attendance)}] : []);
+  if(!withHistory)return {...record,attendanceSummaries};
   const history=await db.query('SELECT revision,actor_id AS "actorId",created_at AS "createdAt",data FROM meal_plan_revisions WHERE plan_id=$1 ORDER BY revision DESC',[id]);
   const approvals=await db.query('SELECT revision,actor_id AS "actorId",created_at AS "createdAt" FROM meal_plan_approvals WHERE plan_id=$1 ORDER BY created_at,id',[id]);
-  return {...record,history:history.rows,approvals:approvals.rows};
+  return {...record,attendanceSummaries,history:history.rows,approvals:approvals.rows};
 }
 export async function createPlan(db:pg.PoolClient,actor:string,input:unknown) {
   const body=object(input,['data']);const raw=object(body.data,['startDate','endDate','mode','shoppingDays','weeklyShoppingOverrides','meals','recurrences','repetitionRules']);
