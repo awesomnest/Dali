@@ -16,7 +16,7 @@ async function open(page,role='ADULT') {
     if(path==='/api/household/accounts')return route.fulfill({json:[]});
     if(path==='/api/catalogue/products')return route.fulfill({json:[]});
     if(path==='/api/recipes')return route.fulfill({json:[{id:recipeId,state:'accepted',version:1,data:{title:'Pasta',translations:{}}}]});
-    if(path==='/api/plans/meal-types')return route.fulfill({json:{revision:1,types:[{id:typeId,name:'Brunch',mode:'scheduled'}]}});
+    if(path==='/api/plans/meal-types')return route.fulfill({json:{revision:1,types:[{id:typeId,name:'Brunch',mode:'scheduled'},{id:'77777777-7777-4777-8777-777777777777',name:'Snacks',mode:'flexible'},{id:'88888888-8888-4888-8888-888888888888',name:'Staples',mode:'staples'},{id:'99999999-9999-4999-8999-999999999999',name:'Disabled',mode:'disabled'}]}});
     if(path==='/api/plans'&&method==='GET')return route.fulfill({json:[plan]});
     if(path===`/api/plans/${planId}`&&method==='GET')return route.fulfill({json:{...plan,history:[{revision:1,actorId:'adult',createdAt:'2026-12-01T10:00:00Z',data:plan.data}]}});
     if(path===`/api/plans/${planId}`&&method==='PUT'){expect(request.headers()['x-csrf-token']).toBe('test-token');const body=request.postDataJSON();expect(body.revision).toBe(1);plan={...plan,revision:2,data:body.data,needsRevalidation:true};return route.fulfill({json:plan});}
@@ -43,6 +43,13 @@ test('adults edit and reorder a flexible plan, comment, and see approval conflic
   await expect(panel.getByRole('button',{name:'Add recurrence'})).toHaveCount(0);
   await mode.selectOption('flexible');
   await expect(panel.getByRole('button',{name:'Move up 2'})).toBeVisible();
+  await panel.getByRole('button',{name:'Add meal',exact:true}).click();
+  const addedType=panel.getByLabel('Meal type 3');
+  await expect(addedType.locator('option', {hasText:'Staples'})).toBeDisabled();
+  await expect(addedType.locator('option', {hasText:'Disabled'})).toBeDisabled();
+  await addedType.selectOption({label:'Snacks (Flexible pool)'});
+  await expect(panel.getByLabel('Meal scheduling 3')).toHaveValue('flexible');
+  await panel.getByRole('button',{name:'Remove 3'}).click();
   await panel.getByRole('button',{name:'Move up 2'}).press('Enter');
   await panel.getByRole('group',{name:'Default shopping days'}).getByLabel('Sunday').check();
   await panel.getByRole('button',{name:'Add weekly override'}).click();
