@@ -70,3 +70,11 @@ MONET_RECONCILE_TEST_URL="$DATABASE_URL" REDIS_URL="$CI_REDIS_URL" PRIVACY_ENCRY
 PLAN_TEST_OWNER_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_plan_test" \
 PLAN_TEST_RUNTIME_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_plan_test" \
 PLAN_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/plans.integration.test.mjs
+
+PREPARATION_TEST_OWNER_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_preparation_test" \
+PREPARATION_TEST_RUNTIME_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_preparation_test" \
+PREPARATION_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/execution.integration.test.mjs
+
+PREPARATION_GRAPH_TEST_OWNER_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_preparation_graph_test" \
+PREPARATION_GRAPH_TEST_RUNTIME_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_preparation_graph_test" \
+PREPARATION_GRAPH_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/preparation-graph.integration.test.mjs

@@ -35,9 +35,9 @@ Initial state: all implementation and tests pending. Update the row with PR, tes
 | PLN-001 | [E4.1](milestones/M4_MANUAL_PLANNING.md) | In progress | [Planning service tests](../apps/api/test/plan-service.test.mjs) and [browser checks](../tests/e2e/plans.spec.mjs) cover plans, flexible usage, and shopping overrides. Mode behavior and end-to-end usage history require further verification. |
 | PLN-002 | [E4.1](milestones/M4_MANUAL_PLANNING.md) | In progress | [Recurrence and attendance tests](../apps/api/test/plan-recurrence.test.mjs) cover weekday, seasonal and exceptional occurrences, conflict severity, and meal-specific attendance. Purchase fulfillment depends on E4.3. |
 | PLN-003 | [E4.1](milestones/M4_MANUAL_PLANNING.md) | In progress | [Planning integration](../apps/api/test/plans.integration.test.mjs) verifies two-adult concurrent edits, one-adult approval, conflict rejection, revision history and audit. Downstream reservation/list revalidation belongs to E4.2/E4.3; notifications remain scheduled for a later milestone. |
-| PLN-004 | [E4.2](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
-| INV-004 | [E4.2](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
-| INV-005 | [E4.2](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
+| PLN-004 | [E4.2](milestones/M4_MANUAL_PLANNING.md) | In progress | [Preparation graph tests](../apps/api/test/preparation-domain.test.mjs) cover reuse, shortages, acyclicity and timing. [Graph integration](../apps/api/test/preparation-graph.integration.test.mjs) covers revalidation and reservation lifecycle. |
+| INV-004 | [E4.2](milestones/M4_MANUAL_PLANNING.md) | In progress | [Execution integration](../apps/api/test/execution.integration.test.mjs) exercises scaled portions, retries, linked reuse and compensating corrections with synthetic inventory. |
+| INV-005 | [E4.2](milestones/M4_MANUAL_PLANNING.md) | In progress | [Execution integration](../apps/api/test/execution.integration.test.mjs) distinguishes three served of five eligible and preserves the remaining two for later estimation. Residual estimation remains scheduled for M7. |
 | SHP-001 | [E4.3](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
 | SHP-002 | [E4.3](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
 | INV-006 | [E4.3](milestones/M4_MANUAL_PLANNING.md) | Planned | Pending |
