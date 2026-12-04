@@ -27,7 +27,7 @@ function instructions(value: unknown): { detailed: string; concise: string } {
   return { detailed, concise };
 }
 export function recipeData(input: unknown): Data {
-  const data=object(input,['title','locale','source','basePortions','ingredients','instructions','translations','timing','equipment','yield','storage','reheat']);
+  const data=object(input,['title','locale','source','basePortions','ingredients','instructions','translations','timing','equipment','yield','storage','reheat','cuisine','mealTypeIds']);
   const title=text(data.title,200,true), locale=text(data.locale,2,true), source=text(data.source,2000), basePortions=decimal(data.basePortions);
   if (!['en','sk'].includes(locale)) throw new BadRequestException('Invalid locale');
   if (!Array.isArray(data.ingredients) || data.ingredients.length > 200) throw new BadRequestException('Invalid ingredients');
@@ -55,9 +55,13 @@ export function recipeData(input: unknown): Data {
     timing[key]=value;
   }
   if (typeof timing.active === 'number' && typeof timing.total === 'number' && timing.active > timing.total) throw new BadRequestException('Invalid timing');
-  return {title,locale,source,basePortions,ingredients,instructions:instructions(data.instructions),translations:translated,timing,equipment:stringList(data.equipment),yield:text(data.yield,2000),storage:text(data.storage,4000),reheat:text(data.reheat ?? '',4000)};
+  const cuisine=data.cuisine===undefined?undefined:text(data.cuisine,120);
+  let mealTypeIds:string[]|undefined;
+  if(data.mealTypeIds!==undefined){if(!Array.isArray(data.mealTypeIds)||data.mealTypeIds.length>100)throw new BadRequestException('Invalid meal types');mealTypeIds=data.mealTypeIds.map(uuid);if(new Set(mealTypeIds).size!==mealTypeIds.length)throw new BadRequestException('Duplicate meal type');}
+  return {...(cuisine!==undefined?{cuisine}:{}),...(mealTypeIds!==undefined?{mealTypeIds}:{}),title,locale,source,basePortions,ingredients,instructions:instructions(data.instructions),translations:translated,timing,equipment:stringList(data.equipment),yield:text(data.yield,2000),storage:text(data.storage,4000),reheat:text(data.reheat ?? '',4000)};
 }
-async function addVersion(db:pg.PoolClient,id:string,version:number,data:Data,actor:string): Promise<void> {
+async function addVersion(db:pg.PoolClient,id:string,version:number,data:Data,actor:string,existingMealTypes:string[]=[]): Promise<void> {
+  if(Array.isArray(data.mealTypeIds) && data.mealTypeIds.length){const types=await db.query<{types:{id:string}[]}>('SELECT types FROM plan_meal_types WHERE id=true');const ids=new Set(types.rows[0].types.map(t=>t.id));if(data.mealTypeIds.some(id=>!ids.has(id)&&!existingMealTypes.includes(id)))throw new BadRequestException('Unknown meal type');}
   const ingredients=data.ingredients as {ingredientId:string;substitutions:string[]}[];
   const ingredientIds=new Set(ingredients.flatMap(i=>[i.ingredientId,...i.substitutions]));
   for (const ingredientId of ingredientIds) {
@@ -82,11 +86,11 @@ export async function createRecipe(db:pg.PoolClient,actor:string,input:unknown) 
 export async function editRecipe(db:pg.PoolClient,actor:string,id:string,input:unknown) {
   const body=object(input,['version','data']);
   if (typeof body.version!=='number' || !Number.isInteger(body.version) || body.version<1) throw new BadRequestException('Invalid version');
-  const current=await db.query<{current_version:number;state:string}>('SELECT current_version,state FROM recipes WHERE id=$1 FOR UPDATE',[id]);
+  const current=await db.query<{current_version:number;state:string;data:Data}>('SELECT r.current_version,r.state,v.data FROM recipes r JOIN recipe_versions v ON v.recipe_id=r.id AND v.version=r.current_version WHERE r.id=$1 FOR UPDATE OF r',[id]);
   if (!current.rowCount) throw new NotFoundException('Recipe not found');
   if (current.rows[0].current_version!==body.version) throw new ConflictException('Recipe changed, reload');
   const version=body.version+1, data=recipeData(body.data);
-  await addVersion(db,id,version,data,actor); await db.query("UPDATE recipes SET current_version=$2,state=CASE WHEN state='accepted' THEN 'draft' ELSE state END WHERE id=$1",[id,version]);
+  await addVersion(db,id,version,data,actor,Array.isArray(current.rows[0].data.mealTypeIds)?current.rows[0].data.mealTypeIds as string[]:[]); await db.query("UPDATE recipes SET current_version=$2,state=CASE WHEN state='accepted' THEN 'draft' ELSE state END WHERE id=$1",[id,version]);
   return getRecipe(id,version,db);
 }
 export async function setState(db:pg.PoolClient,id:string,input:unknown) {

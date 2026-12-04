@@ -77,3 +77,13 @@ test('collection and ingredient exports exclude unrelated private data', async (
   assert.throws(() => exportIngredients([ingredient], 'html'));
   assert.throws(() => exportRecipeCollection([], 'html'));
 });
+
+test('export preserves optional discovery metadata without inventing legacy values', () => {
+  const data=recipe(), mealTypeId='00000000-0000-4000-8000-000000000003';
+  assert.equal('cuisine' in JSON.parse(exportRecipe(data,'json')),false);
+  data.cuisine='Slovak'; data.mealTypeIds=[mealTypeId];
+  const exported=JSON.parse(exportRecipe(data,'json'));
+  assert.equal(exported.cuisine,'Slovak'); assert.deepEqual(exported.mealTypeIds,[mealTypeId]);
+  assert.match(exportRecipe(data,'markdown'),/Cuisine: Slovak/);
+  assert.deepEqual(validateImport(JSON.stringify(exported),'document','synthetic').payload.mealTypeIds,[mealTypeId]);
+});

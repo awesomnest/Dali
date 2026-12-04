@@ -120,8 +120,10 @@ test('M1 through M2 upgrade, immutable recipes, provenance, reviewed imports and
     assert.deepEqual((await user('/recipes/view-preference')).data,{view:'detailed'});
     const viewChange=await user('/recipes/view-preference','PATCH',{view:'concise'}); assert.equal(viewChange.status,200,JSON.stringify(viewChange));
     assert.deepEqual((await other('/recipes/view-preference')).data,{view:'detailed'});
-    const original={title:'Synthetic pasta',locale:'en',source:'Fictional',basePortions:'4',ingredients:[{ingredientId:'d4110000-0000-4000-8000-000000000001',quantity:'400',unit:'g',scaling:{mode:'linear'}}],instructions:{detailed:'Cook 10 minutes at 100 C.',concise:'Cook 10 minutes at 100 C.'},translations:{sk:{title:'Syntetické cestoviny',instructions:{detailed:'Varte 10 minút pri 100 C.',concise:'Varte 10 minút pri 100 C.'}}},timing:{active:10,total:10,rest:null,ferment:null,marinade:null,defrost:null},equipment:[],yield:'4 servings',storage:'Chill'};
-    const created=await user('/recipes','POST',original); assert.equal(created.status,201,JSON.stringify(created)); const id=created.data.id;
+    const mealTypeId=randomUUID(); assert.equal((await user('/plans/meal-types','PUT',{revision:0,types:[{id:mealTypeId,name:'Dinner',mode:'scheduled'}]})).status,200);
+    const original={cuisine:' Slovak ',mealTypeIds:[mealTypeId],title:'Synthetic pasta',locale:'en',source:'Fictional',basePortions:'4',ingredients:[{ingredientId:'d4110000-0000-4000-8000-000000000001',quantity:'400',unit:'g',scaling:{mode:'linear'}}],instructions:{detailed:'Cook 10 minutes at 100 C.',concise:'Cook 10 minutes at 100 C.'},translations:{sk:{title:'Syntetické cestoviny',instructions:{detailed:'Varte 10 minút pri 100 C.',concise:'Varte 10 minút pri 100 C.'}}},timing:{active:10,total:10,rest:null,ferment:null,marinade:null,defrost:null},equipment:[],yield:'4 servings',storage:'Chill'};
+    const created=await user('/recipes','POST',original); assert.equal(created.status,201,JSON.stringify(created)); const id=created.data.id; assert.equal(created.data.data.cuisine,'Slovak');assert.deepEqual(created.data.data.mealTypeIds,[mealTypeId]);
+    assert.equal((await user('/recipes','POST',{...original,mealTypeIds:[randomUUID()]})).status,400);
     const flags=await user(`/recipes/${id}/flags`,'PATCH',{favourite:true,needsImprovement:true}); assert.equal(flags.status,200,JSON.stringify(flags)); assert.equal(flags.data.favourite,true); assert.equal(flags.data.needsImprovement,true); assert.equal(flags.data.tested,false);
     assert.equal((await restricted(`/recipes/${id}/flags`,'PATCH',{favourite:false})).status,403);
     assert.equal((await user(`/recipes/${id}/state`,'POST',{state:'accepted'})).data.state,'accepted');
@@ -135,7 +137,7 @@ test('M1 through M2 upgrade, immutable recipes, provenance, reviewed imports and
     assert.equal(historical.title,'Synthetic pasta'); assert.equal(historical.translations.sk.title,'Syntetické cestoviny');
     assert.equal((await user('/inventory/batches')).data[0].recipeVersion,1);
     assert.equal((await user(`/catalogue/ingredients/${original.ingredients[0].ingredientId}/merge`,'POST',{targetId:'d4110000-0000-4000-8000-000000000002'})).status,400);
-    const exp=await user(`/recipes/${id}/export?format=json`); assert.equal(JSON.parse(exp.data.content).title,'Changed pasta');
+    const exp=await user(`/recipes/${id}/export?format=json`); assert.equal(JSON.parse(exp.data.content).title,'Changed pasta');assert.equal(JSON.parse(exp.data.content).cuisine,'Slovak');assert.deepEqual(JSON.parse(exp.data.content).mealTypeIds,[mealTypeId]);
     assert.equal((await user('/recipes/export?format=json')).status,200); assert.equal((await user('/recipes/export/ingredients?format=json')).status,200);
     const review=await user('/recipes/imports','POST',{raw:'{"ingredients": [{"quantity":"wrong"}]}',source:'document',provenance:'Synthetic document'});
     assert.equal(review.status,201,JSON.stringify(review)); assert.ok(review.data.errors.length);
