@@ -2,6 +2,7 @@ import { batchAmount } from '../inventory/batch.js';
 
 export type PreparationNode = {
   id: string;
+  mealId?: string | null;
   recipeId: string | null;
   recipeVersion: number | null;
   targetPortions: string;
@@ -44,9 +45,10 @@ function format(value: bigint): string {
 export function analyzePreparationGraph(nodes: PreparationNode[], edges: PreparationEdge[]): PreparationAnalysis {
   if (!Array.isArray(nodes) || !Array.isArray(edges) || nodes.length > 500 || edges.length > 2000) throw new RangeError('Invalid graph');
   const byId = new Map<string, PreparationNode>();
-  const times = new Map<string, number>();
+  const times = new Map<string, number>(), linkedMeals = new Set<string>();
   for (const n of nodes) {
     if (!n || !uuid(n.id) || byId.has(n.id)) throw new RangeError('Invalid or duplicate node id');
+    if (n.mealId!=null) { if (!uuid(n.mealId) || linkedMeals.has(n.mealId.toLowerCase())) throw new RangeError('Invalid or duplicate linked meal'); linkedMeals.add(n.mealId.toLowerCase()); }
     if ((n.recipeId === null) !== (n.recipeVersion === null) || (n.recipeId !== null && (!uuid(n.recipeId) || !Number.isSafeInteger(n.recipeVersion) || n.recipeVersion! < 1))) throw new RangeError('Invalid recipe reference');
     quantity(n.targetPortions, true);
     if (n.actualPortions !== null) quantity(n.actualPortions);

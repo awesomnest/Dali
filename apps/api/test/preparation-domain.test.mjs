@@ -65,3 +65,12 @@ test('component ingredient provenance distinguishes unknown, none, and unique UU
   assert.throws(()=>analyzePreparationGraph(nodes,[{...base,replacesIngredientIds:[ids[3],ids[3]]}]),/mapping/i);
   assert.throws(()=>analyzePreparationGraph(nodes,[{...base,replacesIngredientIds:['not-a-uuid']}]),/mapping/i);
 });
+
+
+test('linked meals require unique valid IDs while legacy nodes remain independent',()=>{
+ const first=node(ids[0],{mealId:ids[3]}), second=node(ids[1]);
+ assert.doesNotThrow(()=>analyzePreparationGraph([first,second],[]));
+ assert.doesNotThrow(()=>analyzePreparationGraph([node(ids[0],{mealId:null}),second],[]));
+ assert.throws(()=>analyzePreparationGraph([first,{...second,mealId:ids[3]}],[]),/duplicate linked meal/i);
+ assert.throws(()=>analyzePreparationGraph([{...first,mealId:'not-a-uuid'}],[]),/linked meal/i);
+});

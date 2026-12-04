@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
-const ingredientId='d4110000-0000-4000-8000-000000000001';
+const ingredientId='d4110000-0000-4000-8000-000000000001', planId='12345678-1234-4234-8234-123456789012', planMealId='87654321-4321-4321-8321-210987654321';
 const recipeId='33333333-3333-4333-8333-333333333333', memberId='66666666-6666-4666-8666-666666666666';
 async function open(page,role='ADULT',seed=false){
- const calls=[];const graphId='77777777-7777-4777-8777-777777777777',batchId='99999999-9999-4999-8999-999999999999',sourceId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',targetId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',edgeId='cccccccc-cccc-4ccc-8ccc-cccccccccccc';const node=(id)=>({id,recipeId,recipeVersion:1,targetPortions:'2',actualPortions:null,plannedAt:'2026-12-01T10:00:00.000Z',status:'planned',storage:null,defrostAt:null,reservationIds:[]});let projects=seed?[{id:graphId,revision:1,sourcePlanId:null,sourcePlanRevision:null,nodes:[node(sourceId),node(targetId)],edges:[{id:edgeId,sourceId,targetId,quantity:'1'}],conflicts:[],batchReservations:[]}]:[],executions=[];
+ const calls=[];const graphId='77777777-7777-4777-8777-777777777777',batchId='99999999-9999-4999-8999-999999999999',sourceId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',targetId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',edgeId='cccccccc-cccc-4ccc-8ccc-cccccccccccc';const node=(id)=>({id,recipeId,recipeVersion:1,targetPortions:'2',actualPortions:null,plannedAt:'2026-12-01T10:00:00.000Z',status:'planned',storage:null,defrostAt:null,reservationIds:[]});let projects=seed?[{id:graphId,revision:1,sourcePlanId:seed==='bound'?planId:null,sourcePlanRevision:seed==='bound'?1:null,nodes:[node(sourceId),{...node(targetId),...(seed==='bound'?{mealId:planMealId}:{})}],edges:[{id:edgeId,sourceId,targetId,quantity:'1'}],conflicts:[],batchReservations:[]}]:[],executions=[];
  await page.route('**/api/**',async route=>{const req=route.request(),path=new URL(req.url()).pathname,method=req.method();calls.push({path,method,body:req.postDataJSON()});
   if(path==='/api/auth/me')return route.fulfill({json:{id:'adult',email:'synthetic@example.invalid',role,locale:'en'}});
   if(path==='/api/auth/csrf')return route.fulfill({json:{csrfToken:'test-token'}});
@@ -10,8 +10,9 @@ async function open(page,role='ADULT',seed=false){
   if(path==='/api/household/members')return route.fulfill({json:[{id:memberId,name:'Alex',ageGroup:'adult',portionEquivalent:'1',mealParticipation:[],dietaryConstraints:[],dietaryPreferences:[]}]});
   if(path==='/api/household/accounts')return route.fulfill({json:[]});
   if(path==='/api/household/settings')return route.fulfill({json:{household:{kitchen:{storage:[{name:'Fridge',type:'fridge'}]}}}});
-  if(path==='/api/plans')return route.fulfill({json:[]});
-  if(path==='/api/recipes')return route.fulfill({json:[{id:recipeId,state:'accepted',version:1,data:{title:'Roast',basePortions:'4',ingredients:[{ingredientId,quantity:'100',unit:'g',scaling:{mode:'linear'}}],translations:{}}}]});
+  if(path==='/api/plans')return route.fulfill({json:[{id:planId,revision:1,approvedRevision:1,data:{startDate:'2026-12-01',endDate:'2026-12-07',meals:[{id:planMealId,date:'2026-12-02',recipeId,recipeVersion:1,...(seed==='bound'?{attendance:{memberIds:[],guests:[],eatingOut:false}}:{})}]}}]});
+  if(path==='/api/recipes')return route.fulfill({json:[{id:recipeId,state:'accepted',version:seed==='bound'?2:1,data:{title:'Roast',basePortions:seed==='bound'?'8':'4',ingredients:[{ingredientId,quantity:'100',unit:'g',scaling:{mode:'linear'}}],translations:{}}}]});
+  if(path===`/api/recipes/${recipeId}/versions/1`)return route.fulfill({json:{id:recipeId,state:'accepted',version:1,data:{title:'Roast',basePortions:'4',ingredients:[{ingredientId,quantity:'100',unit:'g',scaling:{mode:'linear'}}],translations:{}}}});
   if(path==='/api/catalogue/ingredients')return route.fulfill({json:[{id:ingredientId,nameEn:'Pasta',nameSk:'Cestoviny'}]});
   if(path==='/api/inventory/batches')return route.fulfill({json:seed?[{id:batchId,name:'Roast batch',locations:[{location:'Fridge',available:'2'}]}]:[]});
   if(path==='/api/inventory/balances'||path==='/api/inventory/reservations')return route.fulfill({json:[]});
@@ -52,4 +53,30 @@ test('component ingredient provenance is keyboard accessible and localized',asyn
  await page.locator('header').getByLabel('Language').selectOption('sk');
  await expect(page.getByText('Suroviny nahradené touto zložkou')).toBeVisible();
  await expect(page.getByLabel('Cestoviny')).toBeChecked();
+});
+
+
+test('preparations explicitly link a plan meal and stay independent by default',async({page})=>{
+ const calls=await open(page);await page.getByRole('button',{name:'Preparation and cooking'}).press('Enter');
+ const panel=page.getByRole('region',{name:'Preparation and cooking'});await panel.getByRole('button',{name:'New project'}).press('Enter');
+ await panel.locator('form').first().getByLabel('Source plan (optional)').selectOption(planId);await panel.getByRole('button',{name:'Add preparation or meal'}).press('Enter');
+ const item=panel.getByRole('group',{name:'Item 1'});await expect(item.getByLabel('Linked plan meal')).toHaveValue('');
+ await item.getByLabel('Linked plan meal').selectOption(planMealId);await panel.getByRole('button',{name:'Save project'}).press('Enter');
+ await expect.poll(()=>calls.some(c=>c.method==='POST'&&c.path==='/api/preparations')).toBe(true);
+ expect(calls.find(c=>c.method==='POST'&&c.path==='/api/preparations').body.nodes[0].mealId).toBe(planMealId);
+ await page.locator('header').getByLabel('Language').selectOption('sk');await expect(page.getByText('Prepojené jedlo plánu')).toBeVisible();
+});
+
+
+test('linked cooking uses the approved meal, attendance and pinned recipe version',async({page})=>{
+ const calls=await open(page,'ADULT','bound');await page.getByRole('button',{name:'Preparation and cooking'}).press('Enter');
+ const panel=page.getByRole('region',{name:'Preparation and cooking'}), cooking=panel.locator('form').last();
+ await cooking.getByLabel('Preparation project (optional)').selectOption('77777777-7777-4777-8777-777777777777');
+ await cooking.getByLabel('Preparation or meal').selectOption('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+ await expect(cooking.getByLabel('Reference recipe portions')).toHaveValue('4');
+ await expect(cooking.getByLabel('Source plan (optional)')).toBeDisabled();await expect(cooking.getByLabel('Planned meal (optional)')).toBeDisabled();
+ await expect(cooking.getByLabel('Alex')).toHaveValue('absent');await expect(cooking.getByLabel('Alex').locator('option[value=served]')).toBeDisabled();
+ await cooking.getByRole('button',{name:'Confirm cooking'}).press('Enter');
+ await expect.poll(()=>calls.some(c=>c.method==='POST'&&c.path==='/api/executions')).toBe(true);
+ const submitted=calls.find(c=>c.method==='POST'&&c.path==='/api/executions').body;expect(submitted.planId).toBe(planId);expect(submitted.mealId).toBe(planMealId);expect(submitted.recipeVersion).toBe(1);expect(submitted.eligibleMemberIds).toEqual([]);
 });
