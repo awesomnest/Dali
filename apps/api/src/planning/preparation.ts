@@ -51,6 +51,7 @@ export function analyzePreparationGraph(nodes: PreparationNode[], edges: Prepara
     quantity(n.targetPortions, true);
     if (n.actualPortions !== null) quantity(n.actualPortions);
     if (!['planned','completed','cancelled'].includes(n.status)) throw new RangeError('Invalid status');
+    if (n.status==='completed' && n.actualPortions===null) throw new RangeError('Completed preparation requires actual yield');
     if (n.storage !== null) { if (!n.storage || !['fridge','freezer','other'].includes(n.storage.method)) throw new RangeError('Invalid storage'); date(n.storage.storedAt); }
     if (n.defrostAt !== null) date(n.defrostAt);
     if (!Array.isArray(n.reservationIds) || n.reservationIds.length > 500 || n.reservationIds.some(id => !uuid(id)) || new Set(n.reservationIds).size !== n.reservationIds.length) throw new RangeError('Invalid reservations');

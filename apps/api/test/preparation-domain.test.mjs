@@ -49,3 +49,9 @@ test('impossible timestamps are rejected and storage must precede dependent cons
   const nodes=[node(ids[0],{plannedAt:'2026-12-09T10:00:00Z',storage:{method:'fridge',storedAt:'2026-12-11T00:00:00Z'}}),node(ids[1])];
   assert.ok(analyzePreparationGraph(nodes,[edge(ids[2],ids[0],ids[1],'1')]).conflicts.some(c=>c.code==='storage_timing'&&c.targetId===ids[1]));
 });
+
+
+test('completed preparations require a recorded actual yield, including zero yield',()=>{
+  assert.throws(()=>analyzePreparationGraph([node(ids[0],{status:'completed',actualPortions:null})],[]),/actual yield/i);
+  assert.deepEqual(analyzePreparationGraph([node(ids[0],{status:'completed',actualPortions:'0'})],[]).conflicts,[]);
+});
