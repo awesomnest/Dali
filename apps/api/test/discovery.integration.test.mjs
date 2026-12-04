@@ -28,7 +28,7 @@ async function migrateStage(throughInventory) {
     await mkdir(join(stage, 'migrations'));
     await cp(join(api, 'prisma/schema.prisma'), join(stage, 'schema.prisma'));
     for (const name of await readdir(join(api, 'prisma/migrations'))) {
-      if (name === '20261204130000_shopping') continue;
+      if (/^\d{14}_/.test(name) && name >= '20261204130000_shopping') continue;
       await cp(join(api, 'prisma/migrations', name), join(stage, 'migrations', name), { recursive: true });
     }
     const config = join(stage, 'prisma.config.ts');
