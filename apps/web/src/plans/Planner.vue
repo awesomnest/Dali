@@ -1,0 +1,103 @@
+<script setup lang="ts">
+import { computed, nextTick, ref } from 'vue';
+import { RequestError } from '../auth';
+import type { Member } from '../household';
+import type { Locale } from '../i18n';
+import { recipes, type Recipe } from '../recipes/client';
+import { newId, plans, type Comment, type Conflict, type Meal, type MealType, type Mode, type Plan, type PlanData, type Recurrence } from './client';
+import { planMessages } from './messages';
+
+const props=defineProps<{locale:Locale;members:Member[]}>();
+const t=computed(()=>planMessages[props.locale]);
+const entries=ref<Plan[]>([]), selected=ref<Plan>(), comments=ref<Comment[]>([]), conflicts=ref<Conflict[]>([]), recipeList=ref<Recipe[]>([]);
+const mealTypes=ref<{revision:number;types:MealType[]}>({revision:0,types:[]});
+const draft=ref<PlanData>(), editing=ref(false), busy=ref(false), feedback=ref<'saved'|'approval'|'conflict'|'error'>();
+const comment=ref(''), dateInput=ref<HTMLInputElement>();
+const modes:Mode[]=['scheduled','flexible','staples','disabled'];
+const days=[{value:1,key:'monday'},{value:2,key:'tuesday'},{value:3,key:'wednesday'},{value:4,key:'thursday'},{value:5,key:'friday'},{value:6,key:'saturday'},{value:0,key:'sunday'}] as const;
+const clone=<T,>(v:T):T=>JSON.parse(JSON.stringify(v)) as T;
+const dirty=computed(()=>!!selected.value && !!draft.value && JSON.stringify({...selected.value.data,recurrences:selected.value.data.recurrences??[]})!==JSON.stringify(draft.value));
+function localDate(date:Date) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; }
+const today=localDate(new Date());
+function period(item:Plan) { return item.data.endDate<today?t.value.prior:item.data.startDate>today?t.value.next:t.value.current; }
+async function run(action:()=>Promise<void>) {busy.value=true;feedback.value=undefined;try {await action();}catch(e){feedback.value=e instanceof RequestError&&e.status===409?'conflict':'error';}finally{busy.value=false;}}
+async function refreshList(){entries.value=await plans.list();}
+async function load(){await run(async()=>{const [p,m,r]=await Promise.all([plans.list(),plans.mealTypes(),recipes.list()]);entries.value=p;mealTypes.value=m;recipeList.value=r;});}
+async function select(item:Plan){await run(async()=>{const [p,c,k]=await Promise.all([plans.get(item.id),plans.comments(item.id),plans.conflicts(item.id)]);selected.value=p;draft.value=clone(p.data);draft.value.recurrences??=[];comments.value=c;conflicts.value=k.conflicts;editing.value=true;});}
+async function create(){selected.value=undefined;comments.value=[];conflicts.value=[];const date=new Date();const end=new Date(date);end.setDate(end.getDate()+6);draft.value={startDate:localDate(date),endDate:localDate(end),mode:'scheduled',shoppingDays:[],meals:[],recurrences:[]};editing.value=true;await nextTick();dateInput.value?.focus();}
+function addMeal(){if(!draft.value||!mealTypes.value.types.length)return;draft.value.meals.push({id:newId(),mealTypeId:mealTypes.value.types[0].id,kind:'scheduled',date:draft.value.startDate,recipeId:null,recipeVersion:null,portions:'1',note:''});}
+function moveMeal(index:number,delta:number){if(!draft.value)return;const next=index+delta;if(next<0||next>=draft.value.meals.length)return;const [item]=draft.value.meals.splice(index,1);draft.value.meals.splice(next,0,item);}
+function recipeChanged(meal:Meal){const recipe=recipeList.value.find(r=>r.id===meal.recipeId);meal.recipeId=recipe?.id??null;meal.recipeVersion=recipe?.version??null;}
+function kindChanged(meal:Meal){meal.date=meal.kind==='flexible'?null:draft.value?.startDate??today;}
+function addRule(){if(!draft.value)return;draft.value.recurrences??=[];draft.value.recurrences.push({id:newId(),kind:'dish',targetId:'',mealTypeId:mealTypes.value.types[0]?.id??null,anchorDate:draft.value.startDate,intervalWeeks:1,weekdays:[],months:[],defaultPortions:'1',priority:'preferred',exceptions:[]});}
+function setMonths(rule:Recurrence,value:string){rule.months=value.split(',').map(s=>s.trim()).filter(Boolean).map(Number);}
+function ensureAttendance(meal:Meal){meal.attendance??={memberIds:[],guests:[],eatingOut:false};}
+function memberStatus(meal:Meal,id:string){return meal.attendance?.memberStatuses?.find(s=>s.memberId===id)?.status??'present';}
+function setMemberStatus(meal:Meal,id:string,status:string){ensureAttendance(meal);const attendance=meal.attendance!;attendance.memberStatuses=(attendance.memberStatuses??[]).filter(s=>s.memberId!==id);if(status==='absent'||status==='eating_out')attendance.memberStatuses.push({memberId:id,status});}
+function toggleMember(meal:Meal,id:string,checked:boolean){ensureAttendance(meal);const attendance=meal.attendance!;attendance.memberIds=attendance.memberIds.filter(memberId=>memberId!==id);attendance.memberStatuses=(attendance.memberStatuses??[]).filter(s=>s.memberId!==id);if(checked)attendance.memberIds.push(id);}
+function addGuest(meal:Meal){ensureAttendance(meal);meal.attendance!.guests.push({name:'',portionEquivalent:'1'});}
+async function save(){if(!draft.value)return;await run(async()=>{const data=clone(draft.value!);for(const meal of data.meals){meal.portions=meal.portions.replace(',','.');meal.attendance?.guests.forEach(g=>{g.portionEquivalent=g.portionEquivalent.replace(',','.');});}for(const rule of data.recurrences??[]){rule.defaultPortions=rule.defaultPortions.replace(',','.');for(const ex of rule.exceptions){if(!ex.portions)delete ex.portions;else ex.portions=ex.portions.replace(',','.');}}selected.value=selected.value?await plans.save(selected.value.id,selected.value.revision,data):await plans.create(data);draft.value=clone(selected.value.data);draft.value.recurrences??=[];await refreshList();conflicts.value=(await plans.conflicts(selected.value.id)).conflicts;feedback.value='saved';});}
+async function approve(){if(!selected.value)return;await run(async()=>{selected.value=await plans.approve(selected.value!.id,selected.value!.revision);await refreshList();conflicts.value=(await plans.conflicts(selected.value.id)).conflicts;feedback.value='approval';});}
+async function postComment(){if(!selected.value||!comment.value.trim())return;await run(async()=>{await plans.comment(selected.value!.id,comment.value.trim());comment.value='';comments.value=await plans.comments(selected.value!.id);});}
+async function saveTypes(){await run(async()=>{mealTypes.value=await plans.saveMealTypes(mealTypes.value.revision,clone(mealTypes.value.types));feedback.value='saved';});}
+void load();
+</script>
+
+<template>
+  <section id="planner-panel" class="household-panel" :aria-label="t.title">
+    <h2>{{ t.title }}</h2>
+    <p v-if="feedback" :role="feedback==='error'||feedback==='conflict'?'alert':'status'">{{ t[feedback] }}</p>
+    <div v-if="feedback==='conflict' && selected"><button type="button" @click="select(selected)">{{ t.reload }}</button></div>
+    <section :aria-label="t.types"><h3>{{ t.types }}</h3>
+      <div v-for="(type,i) in mealTypes.types" :key="type.id">
+        <label>{{ t.typeName }} <input v-model.trim="type.name" :aria-label="`${t.typeName} ${i+1}`" maxlength="100"></label>
+        <label>{{ t.mode }} <select v-model="type.mode" :aria-label="`${t.mode} ${i+1}`"><option v-for="mode in modes" :key="mode" :value="mode">{{ t[mode] }}</option></select></label>
+        <button type="button" :aria-label="`${t.remove} ${type.name}`" @click="mealTypes.types.splice(i,1)">{{ t.remove }}</button>
+      </div>
+      <button type="button" @click="mealTypes.types.push({id:newId(),name:'',mode:'scheduled'})">{{ t.addType }}</button>
+      <button type="button" :disabled="busy" @click="saveTypes">{{ t.saveTypes }}</button>
+    </section>
+    <section :aria-label="t.title"><p v-if="!entries.length">{{ t.noPlans }}</p>
+      <ul><li v-for="item in entries" :key="item.id"><button type="button" @click="select(item)">{{ t.select }}: {{ item.data.startDate }} – {{ item.data.endDate }}</button> · {{ period(item) }} · {{ item.revision === item.approvedRevision ? t.approved : t.draft }} {{ item.revision }}</li></ul>
+      <button type="button" :disabled="busy" @click="create">{{ t.newPlan }}</button>
+    </section>
+    <form v-if="editing && draft" class="household-form" @submit.prevent="save">
+      <label>{{ t.start }} <input ref="dateInput" v-model="draft.startDate" type="date" required></label>
+      <label>{{ t.end }} <input v-model="draft.endDate" type="date" :min="draft.startDate" required></label>
+      <label>{{ t.mode }} <select v-model="draft.mode"><option v-for="mode in modes" :key="mode" :value="mode">{{ t[mode] }}</option></select></label>
+      <fieldset><legend>{{ t.shopping }}</legend><label v-for="day in days" :key="day.value"><input v-model="draft.shoppingDays" type="checkbox" :value="day.value">{{ t[day.key] }}</label></fieldset>
+      <fieldset><legend>{{ t.meals }}</legend><p>{{ t.notUsed }}</p>
+        <div v-for="(meal,i) in draft.meals" :key="meal.id" class="household-card">
+          <label>{{ t.mealType }} <select v-model="meal.mealTypeId" :aria-label="`${t.mealType} ${i+1}`" required><option v-for="type in mealTypes.types" :key="type.id" :value="type.id">{{ type.name }}</option></select></label>
+          <label>{{ t.kind }} <select v-model="meal.kind" :aria-label="`${t.kind} ${i+1}`" @change="kindChanged(meal)"><option value="scheduled">{{ t.scheduled }}</option><option value="flexible">{{ t.flexible }}</option></select></label>
+          <label v-if="meal.kind==='scheduled'">{{ t.date }} <input v-model="meal.date" type="date" :min="draft.startDate" :max="draft.endDate" required></label>
+          <label>{{ t.recipe }} <select v-model="meal.recipeId" :aria-label="`${t.recipe} ${i+1}`" @change="recipeChanged(meal)"><option :value="null">{{ t.noRecipe }}</option><option v-for="recipe in recipeList" :key="recipe.id" :value="recipe.id">{{ recipe.data.translations?.[locale]?.title ?? recipe.data.title }}</option></select></label>
+          <p v-if="meal.recipeVersion">{{ t.version }}: {{ meal.recipeVersion }}</p>
+          <label>{{ t.portions }} <input v-model="meal.portions" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,6})?" required></label>
+          <label>{{ t.note }} <input v-model="meal.note" maxlength="1000"></label>
+          <button type="button" :disabled="i===0" :aria-label="`${t.up} ${i+1}`" @click="moveMeal(i,-1)">{{ t.up }}</button><button type="button" :disabled="i===draft.meals.length-1" :aria-label="`${t.down} ${i+1}`" @click="moveMeal(i,1)">{{ t.down }}</button><button type="button" :aria-label="`${t.remove} ${i+1}`" @click="draft.meals.splice(i,1)">{{ t.remove }}</button>
+          <details @toggle="ensureAttendance(meal)"><summary>{{ t.attendance }}</summary><template v-if="meal.attendance"><label><input v-model="meal.attendance.eatingOut" type="checkbox">{{ t.eatingOut }}</label><fieldset><legend>{{ t.members }}</legend><div v-for="member in members" :key="member.id"><label><input type="checkbox" :checked="meal.attendance.memberIds.includes(member.id)" @change="toggleMember(meal,member.id,($event.target as HTMLInputElement).checked)">{{ member.name }}</label><label v-if="meal.attendance.memberIds.includes(member.id)">{{ member.name }}<select :value="memberStatus(meal,member.id)" @change="setMemberStatus(meal,member.id,($event.target as HTMLSelectElement).value)"><option value="present">{{ t.present }}</option><option value="absent">{{ t.absent }}</option><option value="eating_out">{{ t.memberEatingOut }}</option></select></label></div></fieldset><fieldset><legend>{{ t.guests }}</legend><div v-for="(guest,j) in meal.attendance.guests" :key="j"><label>{{ t.guestName }} <input v-model.trim="guest.name" required></label><label>{{ t.guestPortion }} <input v-model="guest.portionEquivalent" inputmode="decimal" required></label><button type="button" @click="meal.attendance.guests.splice(j,1)">{{ t.remove }}</button></div><button type="button" @click="addGuest(meal)">{{ t.addGuest }}</button></fieldset></template></details>
+        </div><button type="button" :disabled="!mealTypes.types.length" @click="addMeal">{{ t.addMeal }}</button>
+      </fieldset>
+      <fieldset><legend>{{ t.recurrences }}</legend><div v-for="(rule,i) in draft.recurrences" :key="rule.id" class="household-card">
+        <label>{{ t.ruleKind }} <select v-model="rule.kind"><option value="dish">{{ t.dish }}</option><option value="purchase">{{ t.purchase }}</option></select></label>
+        <label>{{ t.target }} <input v-model.trim="rule.targetId" required></label>
+        <label>{{ t.mealType }} <select v-model="rule.mealTypeId"><option :value="null">—</option><option v-for="type in mealTypes.types" :key="type.id" :value="type.id">{{ type.name }}</option></select></label>
+        <label>{{ t.anchor }} <input v-model="rule.anchorDate" type="date" required></label><label>{{ t.interval }} <input v-model.number="rule.intervalWeeks" type="number" min="1" max="52" required></label>
+        <fieldset><legend>{{ t.weekdays }}</legend><label v-for="day in days" :key="day.value"><input v-model="rule.weekdays" type="checkbox" :value="day.value">{{ t[day.key] }}</label></fieldset>
+        <label>{{ t.months }} <input :value="rule.months.join(', ')" @change="setMonths(rule,($event.target as HTMLInputElement).value)"></label><label>{{ t.portions }} <input v-model="rule.defaultPortions" inputmode="decimal" required></label>
+        <label>{{ t.priority }} <select v-model="rule.priority"><option value="required">{{ t.required }}</option><option value="preferred">{{ t.preferred }}</option></select></label>
+        <fieldset><legend>{{ t.exceptions }}</legend><div v-for="(exception,j) in rule.exceptions" :key="j"><label>{{ t.date }} <input v-model="exception.date" type="date" required></label><label><input v-model="exception.skip" type="checkbox">{{ t.skip }}</label><label v-if="!exception.skip">{{ t.override }} <input v-model="exception.portions" inputmode="decimal"></label><button type="button" @click="rule.exceptions.splice(j,1)">{{ t.remove }}</button></div><button type="button" @click="rule.exceptions.push({date:rule.anchorDate,skip:true})">{{ t.addException }}</button></fieldset>
+        <button type="button" @click="draft.recurrences?.splice(i,1)">{{ t.remove }}</button>
+      </div><button type="button" @click="addRule">{{ t.addRule }}</button></fieldset>
+      <button type="submit" :disabled="busy">{{ selected ? t.save : t.create }}</button>
+    </form>
+    <template v-if="selected">
+      <section :aria-label="t.conflicts"><h3>{{ t.conflicts }}</h3><p v-if="!conflicts.length">{{ t.noConflicts }}</p><ul><li v-for="(item,i) in conflicts" :key="i">{{ item.severity }}: {{ item.message }}</li></ul></section>
+      <p v-if="selected.needsRevalidation">{{ t.revalidation }}</p><p v-if="dirty" role="status">{{ t.unsaved }}</p>
+      <button type="button" :disabled="busy || dirty" @click="approve">{{ t.approve }}</button>
+      <section :aria-label="t.comments"><h3>{{ t.comments }}</h3><ul><li v-for="entry in comments" :key="entry.id">{{ entry.createdAt }} · {{ entry.actorId }}: {{ entry.text }}</li></ul><form @submit.prevent="postComment"><label>{{ t.comment }} <textarea v-model="comment" maxlength="2000" required /></label><button type="submit" :disabled="busy">{{ t.send }}</button></form></section>
+      <section :aria-label="t.history"><h3>{{ t.history }}</h3><ul><li v-for="item in selected.history ?? []" :key="item.revision">{{ item.revision }} · {{ item.createdAt }} · {{ item.actorId }}</li></ul></section>
+    </template>
+  </section>
+</template>
