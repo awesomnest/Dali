@@ -203,7 +203,13 @@ export function operateBatch(req:Request,rawId:string,input:unknown) { const id=
   let delta='0',reserved='0';
   if(['transfer','consume','discard'].includes(kind)) delta=`-${quantity}`;
   if(kind==='reserve') reserved=quantity;
-  if(kind==='release') reserved=`-${quantity}`;
+  if(kind==='release') {
+    // Generic releases may only use the unbound portion of reserved stock. Active
+    // preparation reservations are released through their own identity-bearing path.
+    const result=await db.query<{valid:boolean}>(`SELECT COALESCE((SELECT SUM(reserved_delta) FROM prepared_batch_events WHERE batch_id=$1 AND location=$2),0) - COALESCE((SELECT SUM(r.quantity) FROM preparation_batch_reservations r LEFT JOIN preparation_batch_reservation_releases x ON x.reservation_id=r.id WHERE r.batch_id=$1 AND r.location=$2 AND x.reservation_id IS NULL),0) >= $3::numeric AS valid`,[id,from.name,quantity]);
+    if(!result.rows[0].valid) throw new ConflictException('Reserved for a preparation dependency');
+    reserved=`-${quantity}`;
+  }
   await checkBatchStock(db,id,from.name,delta,reserved);
   if(kind==='transfer') {
     const to=await location(db,b.toLocation);
