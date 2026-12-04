@@ -13,6 +13,6 @@ const summary={type:'object' as const,required:['recipeId','executionCount','las
 @ApiTags('feedback') @ApiCookieAuth() @Controller('feedback')
 export class FeedbackHistoryController {
   @Get('history') @ApiQuery({name:'recipeId',required:false,format:'uuid'}) @ApiQuery({name:'from',required:false,format:'date'}) @ApiQuery({name:'to',required:false,format:'date'})
-  @ApiOperation({summary:'Cooking history and independent taste and cleanup scoring data'}) @ApiOkResponse({schema:{type:'object',required:['items','recipes'],properties:{items:{type:'array',items:entry},recipes:{type:'array',items:summary}}}})
+  @ApiOperation({summary:'Cooking history and independent taste and cleanup scoring data',description:'Date filters use the recorded local date. Legacy executions without local date and offset are included only in unfiltered history.'}) @ApiOkResponse({schema:{type:'object',required:['items','recipes'],properties:{items:{type:'array',items:entry},recipes:{type:'array',items:summary}}}})
   async history(@Req() req:Request,@Query() query:Record<string,unknown>) { await householdUser(req,'manage'); return history(query); }
 }
