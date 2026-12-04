@@ -94,14 +94,23 @@ export function evaluateConflicts(rules:Recurrence[],meals:MealForConflicts[],st
   return conflicts;
 }
 /** Counts people separately from six-place recipe portion equivalents. */
-export function attendanceSummary(profiles:{id:string;portionEquivalent:string}[],selection:{memberIds:string[];guests:{name:string;portionEquivalent:string}[];eatingOut:boolean}):{headcount:number;portions:string} {
+export function attendanceSummary(profiles:{id:string;portionEquivalent:string}[],selection:{memberIds:string[];guests:{name:string;portionEquivalent:string}[];eatingOut:boolean;memberStatuses?:{memberId:string;status:'present'|'absent'|'eating_out'}[]}):{headcount:number;portions:string} {
   if (!Array.isArray(profiles)||!Array.isArray(selection.memberIds)||!Array.isArray(selection.guests)||typeof selection.eatingOut!=='boolean'||new Set(selection.memberIds).size!==selection.memberIds.length) throw new RangeError('Invalid attendance');
   const members=new Map(profiles.map(profile=>[profile.id,profile]));
   if (members.size!==profiles.length) throw new RangeError('Duplicate member');
-  let total=0n;
+  const selected=new Set(selection.memberIds);
+  const statuses=new Map<string,'present'|'absent'|'eating_out'>();
+  if (selection.memberStatuses!==undefined) {
+    if (!Array.isArray(selection.memberStatuses)||selection.memberStatuses.length>selection.memberIds.length) throw new RangeError('Invalid member statuses');
+    for (const entry of selection.memberStatuses) {
+      if (!entry || typeof entry!=='object' || Object.keys(entry).some(key=>key!=='memberId'&&key!=='status') || typeof entry.memberId!=='string' || !selected.has(entry.memberId) || statuses.has(entry.memberId) || !['present','absent','eating_out'].includes(entry.status)) throw new RangeError('Invalid member status');
+      statuses.set(entry.memberId,entry.status);
+    }
+  }
+  let total=0n, present=0;
   const add=(value:string)=>{if (typeof value!=='string' || !/^\d{1,4}(?:\.\d{1,2})?$/.test(value)) throw new RangeError('Invalid portion equivalent'); const [w,f='']=value.split('.');total+=BigInt(w)*1_000_000n+BigInt(f.padEnd(6,'0'));};
-  for(const id of selection.memberIds) {const member=members.get(id);if (!member) throw new RangeError('Unknown member');add(member.portionEquivalent);}
+  for(const id of selection.memberIds) {const member=members.get(id);if (!member) throw new RangeError('Unknown member');if ((statuses.get(id)??'present')==='present') {add(member.portionEquivalent);present++;}}
   for(const guest of selection.guests) {if (typeof guest.name!=='string'||!guest.name.trim()||guest.name.length>120) throw new RangeError('Invalid guest');add(guest.portionEquivalent);}
   if (selection.eatingOut) return {headcount:0,portions:'0.000000'};
-  return {headcount:selection.memberIds.length+selection.guests.length,portions:`${total/1_000_000n}.${String(total%1_000_000n).padStart(6,'0')}`};
+  return {headcount:present+selection.guests.length,portions:`${total/1_000_000n}.${String(total%1_000_000n).padStart(6,'0')}`};
 }

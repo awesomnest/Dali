@@ -44,3 +44,15 @@ test('attendance counts scoped members and guests with fixed precision; eating o
  assert.throws(()=>attendanceSummary(profiles,{...selection,memberIds:['a','a']}));
  assert.throws(()=>attendanceSummary(profiles,{...selection,memberIds:['unknown']}));
 });
+
+test('attendance distinguishes member absences and eating out within a meal',()=>{
+ const profiles=[{id:'a',portionEquivalent:'1'},{id:'b',portionEquivalent:'1'},{id:'c',portionEquivalent:'0.67'},{id:'d',portionEquivalent:'0.67'},{id:'e',portionEquivalent:'0.66'}];
+ const base={memberIds:['a','b','c','d','e'],guests:[{name:'Guest',portionEquivalent:'0.5'}],eatingOut:false};
+ const breakfast={...base,memberStatuses:[{memberId:'d',status:'absent'},{memberId:'e',status:'eating_out'}]};
+ assert.deepEqual(attendanceSummary(profiles,breakfast),{headcount:4,portions:'3.170000'});
+ assert.deepEqual(attendanceSummary(profiles,base),{headcount:6,portions:'4.500000'});
+ assert.deepEqual(attendanceSummary(profiles,{...breakfast,eatingOut:true}),{headcount:0,portions:'0.000000'});
+ assert.throws(()=>attendanceSummary(profiles,{...base,memberStatuses:[{memberId:'a',status:'absent'},{memberId:'a',status:'present'}]}));
+ assert.throws(()=>attendanceSummary(profiles,{...base,memberStatuses:[{memberId:'unknown',status:'absent'}]}));
+ assert.throws(()=>attendanceSummary(profiles,{...base,memberStatuses:[{memberId:'a',status:'unknown'}]}));
+});
