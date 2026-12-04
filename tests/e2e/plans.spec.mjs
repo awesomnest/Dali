@@ -14,6 +14,7 @@ async function open(page,role='ADULT') {
     if(path==='/api/household')return route.fulfill({json:{name:'Synthetic household'}});
     if(path==='/api/household/members')return route.fulfill({json:[{id:'66666666-6666-4666-8666-666666666666',name:'Alex',ageGroup:'adult',portionEquivalent:'1',mealParticipation:[],dietaryConstraints:[],dietaryPreferences:[]}]});
     if(path==='/api/household/accounts')return route.fulfill({json:[]});
+    if(path==='/api/catalogue/products')return route.fulfill({json:[]});
     if(path==='/api/recipes')return route.fulfill({json:[{id:recipeId,state:'accepted',version:1,data:{title:'Pasta',translations:{}}}]});
     if(path==='/api/plans/meal-types')return route.fulfill({json:{revision:1,types:[{id:typeId,name:'Brunch',mode:'scheduled'}]}});
     if(path==='/api/plans'&&method==='GET')return route.fulfill({json:[plan]});
@@ -33,12 +34,18 @@ test('adults edit and reorder a flexible plan, comment, and see approval conflic
   await page.getByRole('button',{name:'Open meal planner'}).press('Enter');
   const panel=page.getByRole('region',{name:'Meal planner',exact:true}).first();
   await panel.getByRole('button',{name:/View plan:/}).press('Enter');
-  await expect(panel.getByText('A flexible option is not a confirmed meal.')).toBeVisible();
+  await expect(panel.getByText('A flexible option is not a confirmed meal until marked used.')).toBeVisible();
   await panel.getByRole('button',{name:'Move up 2'}).press('Enter');
+  await panel.getByRole('group',{name:'Default shopping days'}).getByLabel('Sunday').check();
+  await panel.getByRole('button',{name:'Add weekly override'}).click();
+  const override=panel.getByRole('group',{name:'Weekly shopping overrides 1'});
+  await override.getByLabel('Week starting Monday').fill('2026-11-30');
+  await override.getByLabel('Sunday').check();
   await expect(panel.getByRole('button',{name:'Approve this revision'})).toBeDisabled();
   await panel.getByRole('button',{name:'Save plan'}).press('Enter');
   await expect(panel.getByText('Plan saved.')).toBeVisible();
   const save=calls.find(c=>c.method==='PUT'&&c.path===`/api/plans/${planId}`);
+  expect(save.body.data.shoppingDays).toEqual([1,7]);expect(save.body.data.weeklyShoppingOverrides).toEqual([{weekStart:'2026-11-30',shoppingDays:[7]}]);
   expect(save.body.data.meals.map(m=>m.id)).toEqual([mealIds[1],mealIds[0]]);expect(save.body.data.meals[0].date).toBeNull();
   await panel.getByLabel('Add a comment').fill('Please check portions');await panel.getByRole('button',{name:'Post comment'}).press('Enter');await expect(panel.getByText(/Please check portions/)).toBeVisible();
   await panel.getByRole('button',{name:'Approve this revision'}).press('Enter');await expect(panel.getByRole('alert')).toContainText('Reload and review');
