@@ -29,3 +29,9 @@ test('optional cuisine and meal type metadata filter without guessing legacy val
  assert.equal(discoverRecipes([tagged],[],[],{locale:'en',cuisine:'Italian'}).length,0);
  assert.equal(discoverRecipes([{...recipe,data:{...recipe.data,cuisine:'',mealTypeIds:[]}}],[],[],{locale:'en',mealTypeId}).length,0);
 });
+
+test('one physical balance is shared across dimensional units',()=>{
+ const multi={...recipe,data:{...recipe.data,ingredients:[{ingredientId,quantity:'1000',unit:'g',scaling:{mode:'linear'}},{ingredientId,quantity:'1',unit:'kg',scaling:{mode:'linear'}}]}};
+ const result=discoverRecipes([multi],[{ingredientId,unit:'g',quantity:'1000',confidence:'exact'}],[],{locale:'en'});
+ assert.deepEqual(result[0].missing,[{ingredientId,quantity:'1',unit:'kg'}]);
+});

@@ -23,9 +23,11 @@ export function discoverRecipes(recipes:Recipe[], balances:Balance[], batches:Ba
   if(filter.mealTypeId&&(!mealTypeIds||!mealTypeIds.includes(filter.mealTypeId)))continue;
   if(filter.minRating!==undefined)continue; // Ratings are not available before E4.4.
   const scaled=filter.portions?scaleRecipe(data,filter.portions):data; const available=new Map<string,bigint>();
-  for(const line of scaled.ingredients){const key=`${line.ingredientId}:${line.unit}`;if(available.has(key))continue;let value=0n;for(const b of balances.filter(x=>x.ingredientId===line.ingredientId&&x.confidence==='exact'))try{value+=micro(convertQuantity(b.quantity,b.unit,line.unit,{precision:6,rounding:'down'}).value);}catch{/* incompatible units are unknown */}available.set(key,value);}
+  const base=(unit:Unit):Unit=>unit==='kg'||unit==='g'?'g':unit==='l'||unit==='ml'?'ml':'piece';
+  // Use one physical pool per ingredient and dimension, even when recipe lines use kg and g.
+  for(const line of scaled.ingredients){const unit=base(line.unit),key=`${line.ingredientId}:${unit}`;if(available.has(key))continue;let value=0n;for(const b of balances.filter(x=>x.ingredientId===line.ingredientId&&x.confidence==='exact'))try{value+=micro(convertQuantity(b.quantity,b.unit,unit,{precision:6,rounding:'down'}).value);}catch{/* incompatible units are unknown */}available.set(key,value);}
   const missing:{ingredientId:string;quantity:string;unit:string}[]=[];
-  for(const line of scaled.ingredients){const key=`${line.ingredientId}:${line.unit}`,have=available.get(key)??0n,need=micro(line.quantity);if(have<need)missing.push({ingredientId:line.ingredientId,quantity:format(need-have),unit:line.unit});available.set(key,have>need?have-need:0n);}
+  for(const line of scaled.ingredients){const unit=base(line.unit),key=`${line.ingredientId}:${unit}`,have=available.get(key)??0n,need=micro(convertQuantity(line.quantity,line.unit,unit,{precision:6,rounding:'up'}).value);if(have<need){const short=convertQuantity(format(need-have),unit,line.unit,{precision:6,rounding:'up'}).value;missing.push({ingredientId:line.ingredientId,quantity:format(micro(short)),unit:line.unit});}available.set(key,have>need?have-need:0n);}
   if(filter.shoppingTolerance!==undefined&&missing.length>filter.shoppingTolerance)continue;
   const availablePreparations=batches.filter(b=>b.recipeId===row.id&&micro(b.available)>0n).map(({id,name,available,unit})=>({id,name,available,unit}));
   output.push({recipeId:row.id,version:row.version,title,cuisine,mealTypeIds,rating:null,missing,availablePreparations,score:missing.length*100-(row.favourite?1:0)});
