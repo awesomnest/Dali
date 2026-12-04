@@ -35,6 +35,14 @@ test('adults edit and reorder a flexible plan, comment, and see approval conflic
   const panel=page.getByRole('region',{name:'Meal planner',exact:true}).first();
   await panel.getByRole('button',{name:/View plan:/}).press('Enter');
   await expect(panel.getByText('A flexible option is not a confirmed meal until marked used.')).toBeVisible();
+  const mode=panel.locator('form.household-form').locator('select').first();
+  await mode.selectOption('staples');
+  await expect(panel.getByText(/Staples-only mode focuses/)).toBeVisible();
+  await expect(panel.getByRole('button',{name:'Add meal',exact:true})).toHaveCount(0);
+  await mode.selectOption('disabled');
+  await expect(panel.getByRole('button',{name:'Add recurrence'})).toHaveCount(0);
+  await mode.selectOption('flexible');
+  await expect(panel.getByRole('button',{name:'Move up 2'})).toBeVisible();
   await panel.getByRole('button',{name:'Move up 2'}).press('Enter');
   await panel.getByRole('group',{name:'Default shopping days'}).getByLabel('Sunday').check();
   await panel.getByRole('button',{name:'Add weekly override'}).click();
