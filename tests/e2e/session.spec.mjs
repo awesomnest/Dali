@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test';
+async function profile(page){if (!await page.locator('header details').evaluate(el=>el.open)) await page.locator('header summary').click();}
+async function navigate(page,name){await page.getByRole('navigation',{name:'Primary navigation'}).getByRole('link',{name,exact:true}).click();}
+
 
 test('login, persist locale and logout through the deployed web endpoint', async ({ page, context }) => {
   await page.goto(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/');
@@ -10,7 +13,7 @@ test('login, persist locale and logout through the deployed web endpoint', async
     await page.locator('#claim-password').fill('synthetic-password-for-e2e');
     await page.getByRole('button', {name:'Claim this server'}).click();
     await expect(signedIn).toContainText('admin@example.invalid');
-    await signOut.click();
+    await profile(page); await signOut.click();
   }
   await page.locator('#email').fill('admin@example.invalid');
   await page.locator('#password').fill('synthetic-password-for-e2e');
@@ -24,11 +27,11 @@ test('login, persist locale and logout through the deployed web endpoint', async
   const saveLocale = page.waitForResponse(response =>
     new URL(response.url()).pathname === '/api/auth/me' && response.request().method() === 'PATCH');
   const nextLocale = await page.locator('html').getAttribute('lang') === 'sk' ? 'en' : 'sk';
-  await page.locator('select').first().selectOption(nextLocale);
+  await profile(page); await page.locator('header select').first().selectOption(nextLocale);
   expect((await saveLocale).ok()).toBe(true);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', nextLocale);
-  await signOut.click();
+  await profile(page); await signOut.click();
   await expect(page.locator('#email')).toBeVisible();
 });
 
@@ -49,12 +52,12 @@ test('settings complete quick setup with local-only requests, resume, and stay e
   await page.locator('form button').click();
   await expect(page.getByTestId('signed-in')).toContainText('admin@example.invalid');
   if (await page.locator('html').getAttribute('lang') !== 'en') {
-    await page.locator('header select').first().selectOption('en');
+    await profile(page); await page.locator('header select').first().selectOption('en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   }
 
   const preferences = page.getByRole('region', { name: 'Onboarding and preferences' });
-  await page.getByRole('button', { name: 'Open settings' }).press('Enter');
+  await navigate(page,'Settings');
   const quick = preferences.getByRole('button', { name: /^(Start|Resume|Review) Quick setup$/ });
   await expect(quick).toBeVisible();
   const quickMode = await quick.innerText();
@@ -78,7 +81,7 @@ test('settings complete quick setup with local-only requests, resume, and stay e
   await expect(preferences.getByRole('heading', { name: 'Purchasing' })).toBeFocused();
 
   await page.reload();
-  await page.getByRole('button', { name: 'Open settings' }).press('Enter');
+  await navigate(page,'Settings');
   await preferences.getByRole('button', { name: 'Resume Comprehensive setup' }).press('Enter');
   await expect(preferences.getByRole('heading', { name: 'Purchasing' })).toBeFocused();
   await preferences.getByRole('button', { name: 'Food preferences', exact: true }).press('Enter');
@@ -91,10 +94,10 @@ test('settings complete quick setup with local-only requests, resume, and stay e
   await expect(preferences.getByRole('status')).toHaveText('Saved');
 
   await page.reload();
-  await page.getByRole('button', { name: 'Open settings' }).press('Enter');
+  await navigate(page,'Settings');
   await preferences.getByRole('button', { name: 'Edit settings · Food preferences', exact: true }).first().press('Enter');
   await expect(preferences.getByLabel('Planning objectives')).toHaveValue(edited);
-  await page.locator('header select').first().selectOption('sk');
+  await profile(page); await page.locator('header select').first().selectOption('sk');
   await expect(page.getByRole('heading', { name: 'Úvodné nastavenie a preferencie' })).toBeVisible();
   await expect(page.getByLabel('Ciele plánovania')).toHaveValue(edited);
   expect(externalRequests).toEqual([]);
@@ -107,10 +110,10 @@ test('catalogue edits and product mapping persist through the real API', async (
   await page.locator('form button').click();
   await expect(page.getByTestId('signed-in')).toContainText('admin@example.invalid');
   if (await page.locator('html').getAttribute('lang') !== 'en') {
-    await page.locator('header select').first().selectOption('en');
+    await profile(page); await page.locator('header select').first().selectOption('en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   }
-  await page.getByRole('button', { name: 'Open catalogue' }).click();
+  await navigate(page,'Catalogue');
   const panel = page.getByRole('region', { name: 'Food catalogue' });
   await panel.getByRole('button', { name: 'Choose Pasta' }).click();
   await panel.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -132,7 +135,7 @@ test('catalogue edits and product mapping persist through the real API', async (
   await variant.getByRole('button', { name: 'Create' }).click();
   await expect(panel.getByText(`Synthetic ${product} · 500 g · Pasta · Confirmed`)).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'Open catalogue' }).click();
+  await navigate(page,'Catalogue');
   await expect(panel.getByText(`Synthetic ${product} · 500 g · Pasta · Confirmed`)).toBeVisible();
   await panel.getByRole('button', { name: 'Choose Pasta' }).click();
   await expect(panel.getByText(`${correction} · Uncertainty: synthetic estimate`)).toBeVisible();
@@ -145,7 +148,7 @@ test('inventory stock and prepared batch persist through deployed API', async ({
   await page.locator('form button').click();
   await expect(page.getByTestId('signed-in')).toContainText('admin@example.invalid');
   if (await page.locator('html').getAttribute('lang') !== 'en') {
-    await page.locator('header select').first().selectOption('en');
+    await profile(page); await page.locator('header select').first().selectOption('en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   }
   const suffix = Date.now().toString(36);
@@ -161,7 +164,7 @@ test('inventory stock and prepared batch persist through deployed API', async ({
     return saved.status;
   }, { pantry, freezer });
   expect(updated).toBe(200);
-  await page.getByRole('button', { name: 'Open inventory' }).click();
+  await navigate(page,'Inventory');
   const panel = page.getByRole('region', { name: 'Inventory' });
   const stockForm = panel.getByRole('heading', { name: 'Add or adjust stock' }).locator('xpath=following-sibling::form[1]');
   await stockForm.locator('select').nth(1).selectOption({ label: 'Pasta' });
@@ -182,7 +185,7 @@ test('inventory stock and prepared batch persist through deployed API', async ({
   await batchForm.getByRole('button', { name: 'Create prepared batch' }).click();
   await expect(panel.getByText(batchName, { exact: true })).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'Open inventory' }).click();
+  await navigate(page,'Inventory');
   await expect(panel.getByText(new RegExp(`${pantry}.*100\\.000000 g`))).toBeVisible();
   await expect(panel.getByText(batchName, { exact: true })).toBeVisible();
   const row = panel.getByText(batchName, { exact: true }).locator('xpath=ancestor::li[1]');
@@ -206,10 +209,10 @@ test('recipe creation, scaling and saved view work through the deployed API', as
   await page.locator('form button').click();
   await expect(page.getByTestId('signed-in')).toContainText('admin@example.invalid');
   if (await page.locator('html').getAttribute('lang') !== 'en') {
-    await page.locator('header select').first().selectOption('en');
+    await profile(page); await page.locator('header select').first().selectOption('en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   }
-  await page.getByRole('button',{name:'Open recipes'}).click();
+  await navigate(page,'Recipes');
   const panel = page.getByRole('region',{name:'Recipes'});
   await panel.getByRole('button',{name:'New recipe',exact:true}).click();
   const title = `Synthetic recipe ${Date.now()}`;
@@ -230,7 +233,7 @@ test('recipe creation, scaling and saved view work through the deployed API', as
   await expect(panel.getByRole('status')).toHaveText('Default view saved.');
   await panel.getByLabel('Recipe view').selectOption('detailed');
   await page.reload();
-  await page.getByRole('button',{name:'Open recipes'}).click();
+  await navigate(page,'Recipes');
   await panel.getByRole('button',{name:`View ${title}`}).click();
   await expect(panel.getByLabel('Recipe view')).toHaveValue('concise');
   await expect(panel.getByText('Pasta · 200 g')).toBeVisible();

@@ -11,6 +11,8 @@ async function open(page,role='ADULT',seed=false){
   if(path==='/api/plans/meal-types')return route.fulfill({json:{revision:1,types:[{id:'77777777-7777-4777-8777-777777777777',name:'Dinner',mode:'scheduled'}]}});
   if(path==='/api/plans')return route.fulfill({json:seed?[{id:planId,revision:1,approvedRevision:1,data:{startDate:'2026-12-01',endDate:'2026-12-07',meals:[{id:mealId,kind:'flexible',recipeId:recipe,portions:'4'}]}}]:[]});
   if(path==='/api/recipes')return route.fulfill({json:[{id:recipe,state:'accepted',version:1,data:{title:'Pasta',translations:{}}}]});
+  if(path==='/api/recipes/imports')return route.fulfill({json:[]});
+  if(path==='/api/recipes/view-preference')return route.fulfill({json:{view:'detailed'}});
   if(path==='/api/catalogue/ingredients')return route.fulfill({json:[{id:ingredient,nameEn:'Pasta',nameSk:'Cestoviny',canonicalUnit:'g'}]});
   if(path==='/api/catalogue/products'||path==='/api/catalogue/variants')return route.fulfill({json:[]});
   if(path==='/api/shopping/exceptions'&&method==='GET')return route.fulfill({json:{items:checks}});
@@ -39,7 +41,7 @@ test('recalculation keeps manually edited quantity and sends expected flexible p
 test('unavailable items remain visible and can be reconfirmed when found',async({page})=>{const calls=await open(page,'ADULT','unavailable');await expect(page.getByRole('link',{name:'Shopping',exact:true}).first()).toHaveAttribute('aria-current','page');const panel=page.getByRole('region',{name:'Shopping and discovery'});await panel.getByRole('button',{name:'Open list 22222222'}).press('Enter');await expect(panel.getByText('Previously unavailable')).toBeVisible();const form=panel.getByRole('heading',{name:'Confirm actual purchases'}).locator('..');await expect(form.getByLabel('Unavailable')).toBeChecked();await form.getByLabel('Unavailable').uncheck();await form.getByRole('button',{name:'Confirm purchase'}).press('Enter');await expect(panel.getByText('Purchase confirmed.')).toBeVisible();expect(calls.find(c=>c.path.endsWith('/confirm')).body.items[0].unavailable).toBe(false);await expect(panel.getByText('Previously unavailable')).toHaveCount(0);});
 
 for (const viewport of [{name:'mobile',width:375,height:812},{name:'desktop',width:1440,height:900}]) {
- test(`shopping navigation and pilot layout on ${viewport.name}`, async ({page}) => {
+ test(`shopping navigation and pilot layout on ${viewport.name}`, async ({page}, testInfo) => {
   await page.setViewportSize({width:viewport.width,height:viewport.height});
   await open(page,'ADULT',true);
   const panel=page.getByRole('region',{name:'Shopping and discovery'});
@@ -48,6 +50,16 @@ for (const viewport of [{name:'mobile',width:375,height:812},{name:'desktop',wid
   await expect(panel.getByLabel('Pasta · Recipe portions')).toHaveValue('2');
   const nav=page.getByRole('navigation',{name:'Primary navigation'});
   await expect(nav.getByRole('link',{name:'Shopping',exact:true}).filter({visible:true})).toHaveAttribute('aria-current','page');
-  await page.screenshot({path:`/workspace/dali-ui-screenshots/shopping-${viewport.name}.png`,fullPage:true});
+  await page.screenshot({path:testInfo.outputPath(`shopping-${viewport.name}.png`),fullPage:true});
  });
 }
+
+ test('route navigation preserves a shopping draft',async({page})=>{
+  await open(page,'ADULT',true);const panel=page.getByRole('region',{name:'Shopping and discovery'});
+  await panel.getByRole('button',{name:'Open list 22222222'}).click();
+  await panel.getByRole('group',{name:'Items 1'}).first().getByLabel('Quantity',{exact:true}).fill('321');
+  await page.getByRole('navigation',{name:'Primary navigation'}).getByRole('link',{name:'Recipes',exact:true}).click();
+  await expect(page.getByRole('region',{name:'Recipes'})).toBeVisible();
+  await page.getByRole('navigation',{name:'Primary navigation'}).getByRole('link',{name:'Shopping',exact:true}).click();
+  await expect(panel.getByRole('group',{name:'Items 1'}).first().getByLabel('Quantity',{exact:true})).toHaveValue('321');
+ });

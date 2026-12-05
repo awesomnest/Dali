@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { createRequire } from 'node:module';
+import { readFile } from 'node:fs';
 const {version: appVersion} = createRequire(import.meta.url)('../package.json') as {version:string};
 const express = createRequire(import.meta.url)('express') as { json(options: {limit: string}): (...args: never[]) => void };
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -117,6 +118,17 @@ async function bootstrap(): Promise<void> {
     app.getHttpAdapter().getInstance().disable('x-powered-by');
     app.setGlobalPrefix('api');
     app.useStaticAssets('/app/apps/web/dist');
+    // TrueNAS serves the SPA directly from the API; only known app routes fall back.
+    const routes = new Set(['/plan','/shopping','/recipes','/inventory','/preparation','/feedback','/catalogue','/settings','/household','/monet']);
+    app.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
+      const path = req.url?.split('?')[0]?.replace(/\/$/, '') || '/';
+      if ((req.method !== 'GET' && req.method !== 'HEAD') || !routes.has(path)) return next();
+      readFile('/app/apps/web/dist/index.html', (error, html) => {
+        if (error) return next();
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.end(req.method === 'HEAD' ? undefined : html);
+      });
+    });
   }
   const document = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('DALI API').setVersion(appVersion).addCookieAuth('dali_session').build());
   SwaggerModule.setup('docs', app, document, { useGlobalPrefix: config.serveWeb });

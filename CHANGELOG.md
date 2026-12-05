@@ -24,6 +24,7 @@ All notable changes are documented here following [Keep a Changelog 1.1.0](https
 - Initial NestJS API workspace with liveness and dependency readiness endpoints, validated connection settings, OpenAPI documentation, configuration tests, and a non-root container image.
 - Product vision, requirements, architecture, milestone epics, traceability, test strategy and synthetic example.
 ### Changed
+- Align the bilingual household workspace with MONET-inspired emerald tokens, route-based navigation, responsive rail and dock, and a shared account menu. Preserve deep links in the bundled TrueNAS server.
 - Define semantic version bumps for every pull request to main and check version consistency in CI.
 - Serve the TrueNAS web UI and API directly over LAN HTTP from one image, and publish paste-ready Custom App YAML with persistent datasets and a separate NAS port.
 - Upgrade the workspace, images and CI actions. Use Prisma 7 with one initial PostgreSQL baseline and a patched Effect dependency.

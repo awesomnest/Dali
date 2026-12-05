@@ -78,3 +78,9 @@ Remove old panel toggles and obsolete global styles after every shipped destinat
 - Run lint, unit, build, integration, affected Playwright tests, deployment smoke, security audit, and PR evidence/version checks. Record actual results and separate browser network restriction from host API egress isolation. M4’s final deployment build and host egress check were left open after a disk-space failure. [M4 scenario](https://github.com/awesomnest/Dali/blob/a921ab8b100e7ad077e17a64033d5a3059c3a1ad/tests/e2e/m4-scenario.spec.mjs) · [M4 review](https://github.com/awesomnest/Dali/blob/a921ab8b100e7ad077e17a64033d5a3059c3a1ad/docs/milestones/M4_REVIEW.md) · [Commands](https://github.com/awesomnest/Dali/blob/a921ab8b100e7ad077e17a64033d5a3059c3a1ad/package.json)
 
 Record the final token and navigation decisions in this document during implementation.
+
+## Implementation and verification
+
+The UI uses local emerald and neutral tokens, a route-based desktop rail and mobile dock, and an account menu. The mobile More control uses a native dialog. Workspace views stay mounted after first visit so navigation preserves drafts; the browser warns before leaving after form edits. The bundled TrueNAS server serves the application entry point for supported deep links, while nginx retains its existing history fallback. ADMIN access is required for the MONET connection route.
+
+The synthetic M4 scenario passed against PostgreSQL and Redis with inventory and audit assertions, and the browser suite covered English and Slovak workflows, theme changes, navigation, roles and keyboard access. The Compose deployment rerun was blocked by the test host running out of disk while Docker created the application container. Ten shell and real-session checks passed through the built nginx proxy against the local API, including direct route reloads. Full component contrast and complete Compose and TrueNAS deployment reruns remain open.

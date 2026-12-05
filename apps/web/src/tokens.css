@@ -47,3 +47,6 @@ button.household-primary, .household-primary { background:var(--primary); border
  .mobile-dock span { display:block; font-size:1.05rem; font-weight:800; }
  .more-sheet { position:fixed; margin:auto auto 0; width:100%; max-width:none; border-radius:.75rem .75rem 0 0; max-height:80vh; overflow:auto; }
 }
+.rail nav svg { flex:none; }
+.mobile-dock a,.mobile-dock button { justify-items:center; }
+.profile-menu summary { max-width:min(16rem,55vw); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
