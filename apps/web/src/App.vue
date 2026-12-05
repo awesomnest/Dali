@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { destinationFromPath, type Destination } from './navigation';
 import { defineStore } from 'pinia';
 import { auth, type ClaimState, type User } from './auth';
 import type { Account } from './household';
@@ -24,8 +25,28 @@ const busy = ref(false);
 const loading = ref(true);
 const error = ref<'loginError' | 'requestError' | 'claimError' | 'sessionExpired' | null>(null);
 const today = computed(() => formatDate(new Date(), app.locale));
+const route = ref<Destination>(destinationFromPath(location.pathname));
+const menu = ref<HTMLDialogElement>();
+const navLabels: Record<Locale, Record<Destination, string>> = {
+ en: {plan:'Plan',shopping:'Shopping',recipes:'Recipes',inventory:'Inventory',preparation:'Preparation',feedback:'Feedback & history',catalogue:'Catalogue',settings:'Settings',household:'Household',monet:'MONET connection'},
+ sk: {plan:'Plán',shopping:'Nákupy',recipes:'Recepty',inventory:'Zásoby',preparation:'Príprava',feedback:'Spätná väzba a história',catalogue:'Katalóg',settings:'Nastavenia',household:'Domácnosť',monet:'Pripojenie MONET'},
+};
+const primary: Destination[] = ['plan','shopping','recipes','inventory'];
+const moreLinks = computed<Destination[]>(() => ['preparation','feedback','catalogue','household','settings', ...(user.value?.role === 'ADMIN' ? ['monet' as const] : [])]);
+function navigate(destination: Destination) {
+  if (destination === 'monet' && user.value?.role !== 'ADMIN') return;
+  history.pushState({}, '', `/${destination}`); route.value = destination; menu.value?.close();
+  void nextTick(() => document.getElementById('main-content')?.focus());
+}
+function onPop() { route.value = destinationFromPath(location.pathname); }
+const media = window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() { document.documentElement.dataset.theme = app.theme === 'system' ? (media.matches ? 'dark' : 'light') : app.theme; }
+try { const stored = localStorage.getItem('dali-theme'); if (stored === 'light' || stored === 'dark' || stored === 'system') app.theme = stored; } catch { /* storage is optional */ }
+media.addEventListener('change', applyTheme);
+window.addEventListener('popstate', onPop);
+onUnmounted(() => { media.removeEventListener('change', applyTheme); window.removeEventListener('popstate', onPop); });
 
-watch(() => app.theme, (theme) => { document.documentElement.dataset.theme = theme; }, { immediate: true });
+watch(() => app.theme, (theme) => { try { localStorage.setItem('dali-theme', theme); } catch { /* storage is optional */ } applyTheme(); }, { immediate: true });
 watch(() => app.locale, (locale) => { document.documentElement.lang = locale; }, { immediate: true });
 
 async function loadUser() {
@@ -96,29 +117,31 @@ async function changeLocale(event: Event) {
 </script>
 
 <template>
-  <div class="shell">
-    <header>
-      <a class="brand" href="/" :aria-label="t.home">DALI<span aria-hidden="true">.</span></a>
-      <div class="preferences">
-        <label>{{ t.language }}
-          <select :value="app.locale" @change="changeLocale"><option value="en">English</option><option value="sk">Slovenčina</option></select>
-        </label>
-        <label>{{ t.theme }}
-          <select v-model="app.theme"><option value="system">{{ t.system }}</option><option value="light">{{ t.light }}</option><option value="dark">{{ t.dark }}</option></select>
-        </label>
-      </div>
+  <div class="shell" :class="{ 'signed-shell': canManage }">
+    <a class="skip-link" href="#main-content">{{ app.locale === 'sk' ? 'Preskočiť na obsah' : 'Skip to content' }}</a>
+    <aside v-if="canManage" class="rail" :aria-label="app.locale === 'sk' ? 'Hlavná navigácia' : 'Primary navigation'">
+      <a class="rail-brand" href="/plan" @click.prevent="navigate('plan')">DALI<span>.</span></a>
+      <nav :aria-label="app.locale === 'sk' ? 'Hlavná navigácia' : 'Primary navigation'"><a v-for="item in [...primary, ...moreLinks]" :key="item" :href="`/${item}`" :aria-current="route === item ? 'page' : undefined" @click.prevent="navigate(item)"><span class="nav-icon" aria-hidden="true">{{ item.charAt(0).toUpperCase() }}</span>{{ navLabels[app.locale][item] }}</a></nav>
+    </aside>
+    <div class="shell-body">
+    <header class="topbar">
+      <a v-if="!canManage" class="brand" href="/" :aria-label="t.home">DALI<span aria-hidden="true">.</span></a>
+      <span v-else class="top-title">{{ navLabels[app.locale][route] }}</span>
+      <details class="profile-menu">
+        <summary>{{ user ? user.email : (app.locale === 'sk' ? 'Možnosti' : 'Preferences') }}</summary>
+        <div class="preferences">
+          <label>{{ t.language }}<select :value="app.locale" @change="changeLocale"><option value="en">English</option><option value="sk">Slovenčina</option></select></label>
+          <label>{{ t.theme }}<select v-model="app.theme"><option value="system">{{ t.system }}</option><option value="light">{{ t.light }}</option><option value="dark">{{ t.dark }}</option></select></label>
+          <button v-if="user" type="button" :disabled="busy" @click="logout">{{ t.signOut }}</button>
+        </div>
+      </details>
     </header>
-    <main :class="{ 'household-main': canManage }">
+    <main id="main-content" tabindex="-1" :class="{ 'household-main': canManage }">
       <p v-if="loading" role="status">{{ t.loading }}</p>
       <template v-else-if="user">
-        <p class="eyebrow">{{ t.today }} · {{ today }}</p>
-        <h1>{{ t.welcome }}</h1>
-        <p v-if="!canManage">{{ t.foundation }}</p>
-        <div class="session-summary">
-          <p data-testid="signed-in">{{ t.signedIn }}: <strong>{{ user.email }}</strong></p>
-          <button type="button" :disabled="busy" @click="logout">{{ t.signOut }}</button>
-        </div>
-        <Workspace v-if="canManage" :key="user.id" :locale="app.locale" :user="user" @account-changed="accountChanged" />
+        <template v-if="!canManage"><p class="eyebrow">{{ t.today }} · {{ today }}</p><h1>{{ t.welcome }}</h1><p>{{ t.foundation }}</p></template>
+        <p class="visually-hidden" data-testid="signed-in">{{ t.signedIn }}: {{ user.email }}</p>
+        <Workspace v-if="canManage" :key="user.id" :locale="app.locale" :user="user" :route="route" @account-changed="accountChanged" />
       </template>
       <template v-else-if="claimState === 'claimable'">
         <h1>{{ t.claimTitle }}</h1>
@@ -154,5 +177,11 @@ async function changeLocale(event: Event) {
       </template>
       <p v-if="error" class="error" role="alert">{{ t[error] }}</p>
     </main>
+    </div>
+    <nav v-if="canManage" class="mobile-dock" :aria-label="app.locale === 'sk' ? 'Hlavná navigácia' : 'Primary navigation'">
+      <a v-for="item in primary" :key="item" :href="`/${item}`" :aria-current="route === item ? 'page' : undefined" @click.prevent="navigate(item)"><span aria-hidden="true">{{ item.charAt(0).toUpperCase() }}</span>{{ navLabels[app.locale][item] }}</a>
+      <button type="button" @click="menu?.showModal()"><span aria-hidden="true">⋯</span>{{ app.locale === 'sk' ? 'Viac' : 'More' }}</button>
+    </nav>
+    <dialog ref="menu" class="more-sheet" :aria-label="app.locale === 'sk' ? 'Ďalšie stránky' : 'More pages'" @click.self="menu?.close()"><div class="sheet-content"><h2>{{ app.locale === 'sk' ? 'Viac' : 'More' }}</h2><nav><a v-for="item in moreLinks" :key="item" :href="`/${item}`" :aria-current="route === item ? 'page' : undefined" @click.prevent="navigate(item)">{{ navLabels[app.locale][item] }}</a></nav><button type="button" @click="menu?.close()">{{ app.locale === 'sk' ? 'Zavrieť' : 'Close' }}</button></div></dialog>
   </div>
 </template>
