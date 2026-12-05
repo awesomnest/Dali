@@ -136,7 +136,7 @@ onMounted(load);
 </script>
 
 <template>
-  <section id="monet-panel" class="household-panel" :aria-label="t.title">
+  <section id="monet-panel" class="household-panel monet-panel" :aria-label="t.title">
     <h2 tabindex="-1">{{ t.title }}</h2>
     <p v-if="loading" role="status">{{ t.loading }}</p>
     <p v-else-if="failed" role="alert">{{ t.error }} <button type="button" @click="load">{{ t.retry }}</button></p>
@@ -144,19 +144,19 @@ onMounted(load);
       <p role="status">{{ status.state === 'connected' ? t.connected : status.state === 'configured' ? t.configured : status.state === 'revoked' ? t.revoked : status.state === 'unavailable' ? t.unavailable : t.disconnected }}</p>
       <p v-if="status.reason">{{ status.reason }}</p>
       <p>{{ t.localData }}</p>
-      <ul><li v-for="capability in capabilities" :key="capability">{{ t[capability] }}: {{ status.capabilities[capability] ? t.connected : t.unavailable }}</li></ul>
+      <ul class="capability-list"><li v-for="capability in capabilities" :key="capability">{{ t[capability] }}: {{ status.capabilities[capability] ? t.connected : t.unavailable }}</li></ul>
       <p v-if="capabilities.some(capability => !status?.capabilities[capability])">{{ t.disabled }}</p>
-      <form v-if="status.state !== 'unsupported'" @submit.prevent="saveConsent">
+      <form v-if="status.state !== 'unsupported'" class="monet-card monet-consent" @submit.prevent="saveConsent">
         <label><input v-model="consent" type="checkbox"> {{ t.consent }}</label>
         <button type="submit" :disabled="busy">{{ t.saveConsent }}</button>
       </form>
-      <form v-if="status.state !== 'unsupported'" @submit.prevent="act('save')">
+      <form v-if="status.state !== 'unsupported'" class="monet-card monet-form" @submit.prevent="act('save')">
         <label for="monet-origin">{{ t.origin }}</label><input id="monet-origin" v-model.trim="origin" type="url" required autocomplete="url">
         <label for="monet-secret">{{ t.secret }}</label><input id="monet-secret" v-model="secret" type="password" required autocomplete="off">
         <label><input v-model="approveLocal" type="checkbox"> {{ t.approveLocal }}</label>
         <button type="submit" :disabled="busy">{{ t.save }}</button>
       </form>
-      <div v-if="status.state !== 'unsupported' && status.state !== 'disconnected'">
+      <div v-if="status.state !== 'unsupported' && status.state !== 'disconnected'" class="monet-actions">
         <button type="button" :disabled="busy" @click="act('test')">{{ t.test }}</button>
         <button type="button" :disabled="busy" @click="syncCatalogue">{{ t.syncCatalogue }}</button>
         <button type="button" :disabled="busy" @click="loadCatalogueReview">{{ t.reviewCatalogue }}</button>
@@ -164,14 +164,14 @@ onMounted(load);
         <button type="button" :disabled="busy" @click="act('disconnect')">{{ t.disconnect }}</button>
         <button type="button" :disabled="busy" @click="loadReview">{{ t.review }}</button>
       </div>
-      <form v-if="scheduleLoaded" @submit.prevent="saveSchedule">
+      <form v-if="scheduleLoaded" class="monet-card monet-form" @submit.prevent="saveSchedule">
         <h3>{{ t.schedule }}</h3>
         <label><input v-model="schedule.enabled" type="checkbox"> {{ t.scheduleEnabled }}</label>
         <label for="monet-interval">{{ t.scheduleInterval }}</label>
         <input id="monet-interval" v-model.number="schedule.intervalMinutes" type="number" min="15" max="1440" step="1" required>
         <button type="submit" :disabled="busy">{{ t.scheduleSave }}</button>
       </form>
-      <form v-if="status.state !== 'unsupported' && status.state !== 'disconnected'" @submit.prevent="rebootstrap">
+      <form v-if="status.state !== 'unsupported' && status.state !== 'disconnected'" class="monet-card monet-form" @submit.prevent="rebootstrap">
         <h3>{{ t.bootstrap }}</h3>
         <p>{{ t.bootstrapExplanation }}</p>
         <label><input v-model="confirmBootstrap" type="checkbox"> {{ t.bootstrapConfirm }}</label>
@@ -180,7 +180,7 @@ onMounted(load);
       <p v-if="notice" role="status">{{ notice }}</p>
       <div v-if="catalogueReviews.length">
         <h3>{{ t.reviewCatalogue }}</h3>
-        <article v-for="item in catalogueReviews" :key="item.productId">
+        <article v-for="item in catalogueReviews" class="monet-card monet-review" :key="item.productId">
           <p>{{ item.data.name }} · {{ item.data.brand }} · {{ locale === 'sk' ? item.data.category?.nameSk : item.data.category?.nameEn }}</p>
           <p v-if="item.recoveryPending" role="status">{{ t.recoveryPending }}</p>
           <form @submit.prevent="confirmCatalogue(item)">
@@ -192,7 +192,7 @@ onMounted(load);
       </div>
       <div v-if="reviews.length">
         <h3>{{ t.review }}</h3>
-        <article v-for="line in reviews" :key="line.lineId">
+        <article v-for="line in reviews" class="monet-card monet-review" :key="line.lineId">
           <p>{{ line.productId }} · {{ line.quantity }} {{ line.unit }} · {{ line.merchantLabel }} · {{ line.purchaseDate }}</p><p v-if="line.recoveryPending" role="status">{{ t.recoveryPending }}</p><p v-else>{{ line.reason }}</p>
           <div v-if="!line.recoveryPending">
             <button type="button" :disabled="busy" @click="loadCandidates(line)">{{ t.findLocal }}</button>
@@ -216,3 +216,16 @@ onMounted(load);
     </template>
   </section>
 </template>
+
+<style scoped>
+.monet-panel { overflow-wrap:anywhere; }
+.capability-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:.5rem; list-style:none; padding:0; }
+.capability-list li { padding:.65rem .75rem; border:1px solid var(--divider); border-radius:.4rem; background:var(--canvas); }
+.monet-card { margin-block:1rem; padding:1rem; border:1px solid var(--divider); border-radius:.5rem; background:var(--canvas); }
+.monet-form, .monet-review form { display:grid; grid-template-columns:minmax(0,1fr); gap:.5rem; }
+.monet-form > input, .monet-review select { width:100%; max-width:32rem; }
+.monet-form button, .monet-consent button, .monet-review button { justify-self:start; }
+.monet-form h3, .monet-form p { margin:0; }
+.monet-consent, .monet-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem; }
+.monet-review form + form { margin-top:1rem; }
+</style>

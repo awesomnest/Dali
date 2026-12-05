@@ -110,7 +110,8 @@ void load();
     <h2 id="preferences-title" ref="title" tabindex="-1">{{ t.title }}</h2>
     <p v-if="busy && !settings" role="status">{{ base.loading }}</p>
     <div v-if="settings && progress && !view" class="settings-menu">
-      <a href="#settings-title">{{ t.setupHousehold }}</a>
+      <a class="settings-household-link" href="/household">{{ t.setupHousehold }} →</a>
+      <div class="settings-grid">
       <section v-for="path in paths" :key="path" class="settings-path">
         <h3>{{ t[path] }}</h3>
         <ol class="settings-steps">
@@ -123,6 +124,8 @@ void load();
           {{ progress[path].complete ? t.review : progress[path].revision ? t.resume : t.start }} {{ t[path] }}
         </button>
       </section>
+      </div>
+      <div class="settings-grid">
       <section v-for="scope in scopes" :key="scope" class="settings-path">
         <h3>{{ t[scope] }}</h3>
         <div class="household-actions">
@@ -131,6 +134,7 @@ void load();
           </button>
         </div>
       </section>
+      </div>
     </div>
     <template v-else-if="view && draft && progress">
       <p>{{ 'path' in view ? t[view.path] : t[view.scope] }}</p>
@@ -157,3 +161,16 @@ void load();
     </template>
   </section>
 </template>
+
+<style scoped>
+.settings-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr)); gap:1rem; }
+.settings-path { display:flex; flex-direction:column; gap:.75rem; min-width:0; padding:1rem; background:var(--canvas); border:1px solid var(--divider); border-radius:.5rem; }
+.settings-path h3 { margin:0; }
+.settings-path > button { align-self:start; margin-top:auto; }
+.settings-steps { display:grid; gap:0; list-style:none; margin:0; padding:0; }
+.settings-steps li { display:flex; justify-content:space-between; gap:1rem; padding:.55rem 0; border-bottom:1px solid var(--divider); }
+.settings-steps li span:last-child { color:var(--muted); font-size:.875rem; }
+.settings-household-link { justify-self:start; min-height:44px; display:inline-flex; align-items:center; }
+.settings-step-switch button[aria-current='step'] { color:var(--accent); border-color:var(--accent); background:var(--selection); font-weight:700; }
+.settings-back { margin-top:1rem; }
+</style>
