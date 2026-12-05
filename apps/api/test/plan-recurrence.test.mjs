@@ -56,3 +56,13 @@ test('attendance distinguishes member absences and eating out within a meal',()=
  assert.throws(()=>attendanceSummary(profiles,{...base,memberStatuses:[{memberId:'unknown',status:'absent'}]}));
  assert.throws(()=>attendanceSummary(profiles,{...base,memberStatuses:[{memberId:'a',status:'unknown'}]}));
 });
+
+test('purchase confirmation defaults to required and survives occurrence resolution',()=>{
+ const purchase={...rule,kind:'purchase',mealTypeId:null};
+ const [legacy]=validateRecurrences([purchase]);assert.equal(legacy.confirmation,'required');assert.equal(occurrence(legacy,'2026-01-05').confirmation,'required');
+ const [optional]=validateRecurrences([{...purchase,confirmation:'optional'}]);assert.equal(optional.confirmation,'optional');assert.equal(occurrence(optional,'2026-01-07').confirmation,'optional');
+ assert.equal(occurrence(purchase,'2026-01-05').confirmation,'required');
+ assert.throws(()=>validateRecurrences([{...purchase,confirmation:'automatic'}]),/confirmation/i);
+ assert.throws(()=>validateRecurrences([{...rule,confirmation:'optional'}]),/confirmation/i);
+ assert.equal('confirmation' in occurrence(validateRecurrences([rule])[0],'2026-01-05'),false);
+});

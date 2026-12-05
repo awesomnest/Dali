@@ -30,6 +30,11 @@ try {
   await client.query('GRANT SELECT, UPDATE (revision, types) ON TABLE plan_meal_types TO dali_runtime');
   await client.query('GRANT SELECT, INSERT, UPDATE (current_revision, approved_revision, updated_at, updated_by) ON TABLE meal_plans TO dali_runtime');
   await client.query('GRANT SELECT, INSERT ON TABLE meal_plan_revisions, meal_plan_approvals, meal_plan_comments TO dali_runtime');
+  await client.query('GRANT SELECT, INSERT, UPDATE (revision, source_plan_revision, nodes, edges, actor_id, updated_at) ON TABLE preparation_graphs TO dali_runtime');
+  await client.query('GRANT SELECT, INSERT, UPDATE (revision, source_plan_revision, items, flexible_usage, warnings, actor_id, updated_at) ON TABLE shopping_lists TO dali_runtime');
+  await client.query('GRANT SELECT, INSERT ON TABLE shopping_purchase_events TO dali_runtime');
+  await client.query('GRANT SELECT, INSERT, UPDATE (status, revision, actor_id, updated_at, metadata) ON TABLE stock_check_responses TO dali_runtime');
+  await client.query('GRANT SELECT, INSERT ON TABLE preparation_reservation_bindings, preparation_node_executions, preparation_batch_reservations, preparation_batch_reservation_releases, recipe_executions, recipe_execution_corrections TO dali_runtime');
   await client.query('GRANT SELECT, INSERT ON TABLE auth_sessions TO dali_runtime');
   await client.query('GRANT UPDATE (consumed_at, revoked_at) ON TABLE auth_sessions TO dali_runtime');
   await client.query('GRANT INSERT ON TABLE audit_events TO dali_runtime');

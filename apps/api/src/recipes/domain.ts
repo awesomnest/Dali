@@ -14,6 +14,8 @@ export interface RecipeData {
   title: string;
   locale: 'en' | 'sk';
   source: string;
+  cuisine?: string;
+  mealTypeIds?: string[];
   basePortions: string;
   ingredients: RecipeLine[];
   instructions: RecipeInstructions;
@@ -119,6 +121,7 @@ export function exportRecipe(data: RecipeData, format: 'json' | 'markdown'): str
   const instructions = (value: RecipeInstructions) => ({ detailed: value.detailed, concise: value.concise });
   const safe = {
     title: data.title, locale: data.locale, source: data.source, basePortions: data.basePortions,
+    ...(data.cuisine !== undefined ? {cuisine:data.cuisine} : {}), ...(data.mealTypeIds !== undefined ? {mealTypeIds:[...data.mealTypeIds]} : {}),
     ingredients: data.ingredients.map(line => ({ ingredientId: line.ingredientId, quantity: line.quantity, unit: line.unit, qualityHint: line.qualityHint ?? '', substitutions: [...(line.substitutions ?? [])],
       scaling: line.scaling.mode === 'linear' ? { mode: 'linear' } : { mode: 'nonlinear', note: line.scaling.note, overrideQuantity: line.scaling.overrideQuantity } })),
     instructions: instructions(data.instructions),
@@ -132,6 +135,7 @@ export function exportRecipe(data: RecipeData, format: 'json' | 'markdown'): str
     .replace(/[\\`*_{}\[\]#|!]/g, '\\$&');
   const lines = [
     `# ${escape(safe.title)}`, '', `Source: ${escape(safe.source)}`, `Portions: ${escape(safe.basePortions)}`, '',
+    ...(safe.cuisine ? [`Cuisine: ${escape(safe.cuisine)}`] : []), ...(safe.mealTypeIds?.length ? [`Meal types: ${safe.mealTypeIds.map(escape).join(', ')}`] : []), '',
     '## Ingredients', ...safe.ingredients.map(line => `- ${escape(line.quantity)} ${escape(line.unit)} — ${escape(line.ingredientId)}${line.qualityHint ? ` (${escape(line.qualityHint)})` : ''}${line.substitutions.length ? `; substitutes: ${line.substitutions.map(escape).join(', ')}` : ''}`), '',
     '## Detailed instructions', escape(safe.instructions.detailed), '', '## Concise instructions', escape(safe.instructions.concise), '',
     '## Timing (minutes)', ...Object.entries(safe.timing).filter(([, value]) => value !== null).map(([key, value]) => `- ${key}: ${value}`), '',

@@ -5,6 +5,7 @@ export type View = 'concise' | 'detailed';
 export interface Line { ingredientId: string; quantity: string; unit: string; scaling: { mode: 'linear' | 'nonlinear'; note?: string; overrideQuantity?: string }; qualityHint?: string; substitutions?: string[] }
 export interface Instructions { detailed: string; concise: string }
 export interface RecipeData {
+  cuisine?: string; mealTypeIds?: string[];
   title: string; locale: Locale; source: string; basePortions: string; ingredients: Line[];
   instructions: Instructions; translations: Partial<Record<Locale, { title: string; instructions: Instructions }>>;
   timing: Record<'active' | 'total' | 'rest' | 'ferment' | 'marinade' | 'defrost', number | null>;

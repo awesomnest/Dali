@@ -3,11 +3,13 @@ import { computed, nextTick, ref } from 'vue';
 import { RequestError } from '../auth';
 import { catalogue, type Ingredient } from '../catalogue/client';
 import type { Locale } from '../i18n';
+import { plans, type MealType } from '../plans/client';
 import { recipes, type ImportReview, type Line, type Recipe, type RecipeData, type View } from './client';
 import { recipeMessages } from './messages';
 
 const props = defineProps<{ locale: Locale }>();
 const t = computed(() => recipeMessages[props.locale]);
+const mealTypes = ref<MealType[]>([]);
 const entries = ref<Recipe[]>([]); const ingredients = ref<Ingredient[]>([]); const imports = ref<ImportReview[]>([]);
 const selected = ref<Recipe>(); const scaled = ref<RecipeData>(); const editing = ref(false); const review = ref<ImportReview>();
 const busy = ref(false); const feedback = ref<'saved' | 'defaultSaved' | 'error' | 'versionConflict' | 'fileTooLarge'>();
@@ -32,11 +34,19 @@ async function run(action: () => Promise<void>) {
   finally { busy.value = false; }
 }
 async function load() {
-  await run(async () => { const [list, catalogueItems, pending, pref] = await Promise.all([recipes.list(), catalogue.ingredients(), recipes.imports(), recipes.preference()]); entries.value = list; ingredients.value = catalogueItems; imports.value = pending; defaultView.value = pref.view; view.value = pref.view; });
+  await run(async () => { const [list, catalogueItems, pending, pref, types] = await Promise.all([recipes.list(), catalogue.ingredients(), recipes.imports(), recipes.preference(), plans.mealTypes()]); mealTypes.value = types.types; entries.value = list; ingredients.value = catalogueItems; imports.value = pending; defaultView.value = pref.view; view.value = pref.view; });
 }
 function startEdit(item?: Recipe, imported?: ImportReview) {
   selected.value = item; review.value = imported; scaled.value = undefined; draft.value = item ? clone(item.data) : blank();
-  if (imported) draft.value.source = imported.provenance;
+  if (imported) {
+    draft.value.source = imported.provenance;
+    if (imported.payload && typeof imported.payload === 'object' && !Array.isArray(imported.payload)) {
+      const metadata = imported.payload as Record<string, unknown>;
+      if (typeof metadata.cuisine === 'string') draft.value.cuisine = metadata.cuisine.slice(0,120);
+      if (Array.isArray(metadata.mealTypeIds)) draft.value.mealTypeIds = [...new Set(metadata.mealTypeIds.filter((id): id is string => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)))].slice(0,100);
+    }
+  }
+  draft.value.cuisine ??= ''; draft.value.mealTypeIds ??= [];
   draft.value.ingredients.forEach(line => { line.substitutions ??= []; line.qualityHint ??= ''; });
   equipment.value = draft.value.equipment.join('\n');
   translationEn.value = clone(draft.value.translations.en ?? { title: '', instructions: { detailed: '', concise: '' } });
@@ -102,6 +112,8 @@ void load();
     <form v-if="editing" class="household-form" @submit.prevent="save">
       <h3>{{ selected ? t.edit : t.create }}</h3><p v-if="review">{{ t.importReviewHelp }}</p>
       <label>{{ t.name }}<input ref="titleInput" v-model.trim="draft.title" required maxlength="200"></label>
+      <label>{{ t.cuisine }}<input v-model.trim="draft.cuisine" maxlength="120"></label>
+      <fieldset><legend>{{ t.mealTypes }}</legend><label v-for="type in mealTypes" :key="type.id"><input v-model="draft.mealTypeIds" type="checkbox" :value="type.id"> {{ type.name }}</label><label v-for="id in (draft.mealTypeIds ?? []).filter(id => !mealTypes.some(type => type.id === id))" :key="id"><input v-model="draft.mealTypeIds" type="checkbox" :value="id"> {{ t.unavailableType }}: {{ id }}</label></fieldset>
       <div class="household-fields"><label>{{ t.originalLanguage }}<select v-model="draft.locale"><option value="en">English</option><option value="sk">Slovenčina</option></select></label><label>{{ t.source }}<input v-model.trim="draft.source"></label><label>{{ t.portions }}<input v-model.trim="draft.basePortions" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,6})?" required></label></div>
       <fieldset><legend>{{ t.ingredients }}</legend><div v-for="(line,index) in draft.ingredients" :key="index" class="household-fields">
         <label>{{ t.ingredient }}<select v-model="line.ingredientId" required @change="changeIngredient(line)"><option value="">{{ t.noIngredient }}</option><option v-for="item in ingredients" :key="item.id" :value="item.id">{{ ingredientName(item.id) }}</option></select></label>
