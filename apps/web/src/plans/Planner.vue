@@ -15,6 +15,9 @@ const entries=ref<Plan[]>([]), selected=ref<Plan>(), comments=ref<Comment[]>([])
 const mealTypes=ref<{revision:number;types:MealType[]}>({revision:0,types:[]});
 const draft=ref<PlanData>(), editing=ref(false), busy=ref(false), feedback=ref<'saved'|'approval'|'conflict'|'error'>();
 const useHouseholdShopping=ref(true);
+const initialDraft=ref('');
+const hasDraftChanges=computed(()=>!!draft.value && JSON.stringify(draft.value)!==initialDraft.value);
+function canReplaceDraft(){return !hasDraftChanges.value || window.confirm(t.value.discardChanges);}
 const comment=ref(''), dateInput=ref<HTMLInputElement>();
 const modes:Mode[]=['scheduled','flexible','staples','disabled'];
 const days=[{value:1,key:'monday'},{value:2,key:'tuesday'},{value:3,key:'wednesday'},{value:4,key:'thursday'},{value:5,key:'friday'},{value:6,key:'saturday'},{value:0,key:'sunday'}] as const;
@@ -27,8 +30,8 @@ function period(item:Plan) { return item.data.endDate<today?t.value.prior:item.d
 async function run(action:()=>Promise<void>) {busy.value=true;feedback.value=undefined;try {await action();}catch(e){feedback.value=e instanceof RequestError&&e.status===409?'conflict':'error';}finally{busy.value=false;}}
 async function refreshList(){entries.value=await plans.list();}
 async function load(){await run(async()=>{const [p,m,r,pr]=await Promise.all([plans.list(),plans.mealTypes(),recipes.list(),catalogue.products()]);entries.value=p;mealTypes.value=m;recipeList.value=r;products.value=pr;});}
-async function select(item:Plan){await run(async()=>{const [p,c,k]=await Promise.all([plans.get(item.id),plans.comments(item.id),plans.conflicts(item.id)]);selected.value=p;draft.value=clone(p.data);draft.value.recurrences??=[];draft.value.weeklyShoppingOverrides??=[];comments.value=c;conflicts.value=k.conflicts;editing.value=true;});}
-async function create(){useHouseholdShopping.value=true;selected.value=undefined;comments.value=[];conflicts.value=[];const date=new Date();const end=new Date(date);end.setDate(end.getDate()+6);draft.value={startDate:localDate(date),endDate:localDate(end),mode:'scheduled',shoppingDays:[],weeklyShoppingOverrides:[],meals:[],recurrences:[]};editing.value=true;await nextTick();dateInput.value?.focus();}
+async function select(item:Plan){if(!canReplaceDraft())return;await run(async()=>{const [p,c,k]=await Promise.all([plans.get(item.id),plans.comments(item.id),plans.conflicts(item.id)]);selected.value=p;draft.value=clone(p.data);draft.value.recurrences??=[];draft.value.weeklyShoppingOverrides??=[];initialDraft.value=JSON.stringify(draft.value);comments.value=c;conflicts.value=k.conflicts;editing.value=true;});}
+async function create(){if(!canReplaceDraft())return;useHouseholdShopping.value=true;selected.value=undefined;comments.value=[];conflicts.value=[];const date=new Date();const end=new Date(date);end.setDate(end.getDate()+6);draft.value={startDate:localDate(date),endDate:localDate(end),mode:'scheduled',shoppingDays:[],weeklyShoppingOverrides:[],meals:[],recurrences:[]};initialDraft.value=JSON.stringify(draft.value);editing.value=true;await nextTick();dateInput.value?.focus();}
 const activeMealTypes=computed(()=>mealTypes.value.types.filter(type=>type.mode==='scheduled'||type.mode==='flexible'));
 function addMeal(){const type=activeMealTypes.value[0];if(!draft.value||!type)return;const flexible=draft.value.mode==='flexible'||type.mode==='flexible';draft.value.meals.push({id:newId(),mealTypeId:type.id,kind:flexible?'flexible':'scheduled',date:flexible?null:draft.value.startDate,recipeId:null,recipeVersion:null,portions:'1',note:''});}
 function mealTypeChanged(meal:Meal){const type=mealTypes.value.types.find(item=>item.id===meal.mealTypeId);if(type?.mode==='flexible'){meal.kind='flexible';kindChanged(meal);}}
@@ -46,7 +49,7 @@ function setMemberStatus(meal:Meal,id:string,status:string){ensureAttendance(mea
 function toggleMember(meal:Meal,id:string,checked:boolean){ensureAttendance(meal);const attendance=meal.attendance!;attendance.memberIds=attendance.memberIds.filter(memberId=>memberId!==id);attendance.memberStatuses=(attendance.memberStatuses??[]).filter(s=>s.memberId!==id);if(checked)attendance.memberIds.push(id);}
 function attendanceTotal(meal:Meal){const a=meal.attendance;if(!a||a.eatingOut)return {people:0,portions:'0.00'};const selected=props.members.filter(m=>a.memberIds.includes(m.id)&&memberStatus(meal,m.id)==='present');const amounts=[...selected.map(m=>m.portionEquivalent),...a.guests.map(g=>g.portionEquivalent)];if(amounts.some(x=>!/^\d{1,4}([.,]\d{1,2})?$/.test(x)))return null;const cents=amounts.reduce((sum,x)=>{const [whole,fraction='']=x.replace(',','.').split('.');return sum+Number(whole)*100+Number(fraction.padEnd(2,'0'));},0);return {people:selected.length+a.guests.length,portions:`${Math.floor(cents/100)}.${String(cents%100).padStart(2,'0')}`};}
 function addGuest(meal:Meal){ensureAttendance(meal);meal.attendance!.guests.push({name:'',portionEquivalent:'1'});}
-async function save(){if(!draft.value)return;await run(async()=>{const data=clone(draft.value!);if(!selected.value && useHouseholdShopping.value)delete (data as Partial<PlanData>).shoppingDays;for(const meal of data.meals){meal.portions=meal.portions.replace(',','.');meal.attendance?.guests.forEach(g=>{g.portionEquivalent=g.portionEquivalent.replace(',','.');});}for(const rule of data.recurrences??[]){rule.defaultPortions=rule.defaultPortions.replace(',','.');for(const ex of rule.exceptions){if(!ex.portions)delete ex.portions;else ex.portions=ex.portions.replace(',','.');}}selected.value=selected.value?await plans.save(selected.value.id,selected.value.revision,data):await plans.create(data);draft.value=clone(selected.value.data);draft.value.recurrences??=[];draft.value.weeklyShoppingOverrides??=[];await refreshList();conflicts.value=(await plans.conflicts(selected.value.id)).conflicts;feedback.value='saved';});}
+async function save(){if(!draft.value)return;await run(async()=>{const data=clone(draft.value!);if(!selected.value && useHouseholdShopping.value)delete (data as Partial<PlanData>).shoppingDays;for(const meal of data.meals){meal.portions=meal.portions.replace(',','.');meal.attendance?.guests.forEach(g=>{g.portionEquivalent=g.portionEquivalent.replace(',','.');});}for(const rule of data.recurrences??[]){rule.defaultPortions=rule.defaultPortions.replace(',','.');for(const ex of rule.exceptions){if(!ex.portions)delete ex.portions;else ex.portions=ex.portions.replace(',','.');}}selected.value=selected.value?await plans.save(selected.value.id,selected.value.revision,data):await plans.create(data);draft.value=clone(selected.value.data);draft.value.recurrences??=[];draft.value.weeklyShoppingOverrides??=[];initialDraft.value=JSON.stringify(draft.value);await refreshList();conflicts.value=(await plans.conflicts(selected.value.id)).conflicts;feedback.value='saved';});}
 async function approve(){if(!selected.value)return;await run(async()=>{selected.value=await plans.approve(selected.value!.id,selected.value!.revision);await refreshList();conflicts.value=(await plans.conflicts(selected.value.id)).conflicts;feedback.value='approval';});}
 async function postComment(){if(!selected.value||!comment.value.trim())return;await run(async()=>{await plans.comment(selected.value!.id,comment.value.trim());comment.value='';comments.value=await plans.comments(selected.value!.id);});}
 async function saveTypes(){await run(async()=>{mealTypes.value=await plans.saveMealTypes(mealTypes.value.revision,clone(mealTypes.value.types));feedback.value='saved';});}
@@ -55,10 +58,10 @@ void load();
 
 <template>
   <section id="planner-panel" class="household-panel" :aria-label="t.title">
-    <h2>{{ t.title }}</h2>
+    <header class="feature-heading"><h2>{{ t.title }}</h2><button class="household-primary" type="button" :disabled="busy" @click="create">{{ t.newPlan }}</button></header>
     <p v-if="feedback" :role="feedback==='error'||feedback==='conflict'?'alert':'status'">{{ t[feedback] }}</p>
     <div v-if="feedback==='conflict' && selected"><button type="button" @click="select(selected)">{{ t.reload }}</button></div>
-    <section :aria-label="t.types"><h3>{{ t.types }}</h3>
+    <details class="feature-section"><summary>{{ t.types }}</summary>
       <div v-for="(type,i) in mealTypes.types" :key="type.id">
         <label>{{ t.typeName }} <input v-model.trim="type.name" :aria-label="`${t.typeName} ${i+1}`" maxlength="100"></label>
         <label>{{ t.mode }} <select v-model="type.mode" :aria-label="`${t.mode} ${i+1}`"><option v-for="mode in modes" :key="mode" :value="mode">{{ t[mode] }}</option></select></label>
@@ -66,19 +69,18 @@ void load();
       </div>
       <button type="button" @click="mealTypes.types.push({id:newId(),name:'',mode:'scheduled'})">{{ t.addType }}</button>
       <button type="button" :disabled="busy" @click="saveTypes">{{ t.saveTypes }}</button>
+    </details>
+    <section class="feature-section" :aria-label="t.title"><h3>{{ t.title }}</h3><p v-if="!entries.length">{{ t.noPlans }}</p>
+      <ul class="feature-list"><li v-for="item in entries" :key="item.id"><div><strong>{{ item.data.startDate }} – {{ item.data.endDate }}</strong><p>{{ period(item) }} · {{ item.revision === item.approvedRevision ? t.approved : t.draft }} {{ item.revision }}</p></div><button type="button" :aria-pressed="selected?.id===item.id" :aria-label="`${t.select}: ${item.data.startDate} – ${item.data.endDate}`" @click="select(item)">{{ t.select }}</button></li></ul>
     </section>
-    <section :aria-label="t.title"><p v-if="!entries.length">{{ t.noPlans }}</p>
-      <ul><li v-for="item in entries" :key="item.id"><button type="button" @click="select(item)">{{ t.select }}: {{ item.data.startDate }} – {{ item.data.endDate }}</button> · {{ period(item) }} · {{ item.revision === item.approvedRevision ? t.approved : t.draft }} {{ item.revision }}</li></ul>
-      <button type="button" :disabled="busy" @click="create">{{ t.newPlan }}</button>
-    </section>
-    <form v-if="editing && draft" class="household-form" @submit.prevent="save">
+    <form v-if="editing && draft" class="household-form feature-section" @submit.prevent="save"><header class="feature-heading"><h3>{{ selected ? `${selected.data.startDate} – ${selected.data.endDate}` : t.newPlan }}</h3><span v-if="selected">{{ selected.revision === selected.approvedRevision ? t.approved : t.draft }} {{ selected.revision }}</span></header><p v-if="hasDraftChanges" role="status">{{ t.unsaved }}</p>
       <label>{{ t.start }} <input ref="dateInput" v-model="draft.startDate" type="date" required></label>
       <label>{{ t.end }} <input v-model="draft.endDate" type="date" :min="draft.startDate" required></label>
       <label>{{ t.mode }} <select v-model="draft.mode"><option v-for="mode in modes" :key="mode" :value="mode">{{ t[mode] }}</option></select></label>
       <label v-if="!selected"><input v-model="useHouseholdShopping" type="checkbox">{{ t.useHouseholdShopping }}</label><fieldset v-if="selected || !useHouseholdShopping"><legend>{{ t.shopping }}</legend><label v-for="day in shoppingDays" :key="day.value"><input v-model="draft.shoppingDays" type="checkbox" :value="day.value">{{ t[day.key] }}</label></fieldset>
       <fieldset><legend>{{ t.weeklyShopping }}</legend><p>{{ t.shoppingOverrideHint }}</p><fieldset v-for="(override,i) in draft.weeklyShoppingOverrides" :key="i"><legend>{{ t.weeklyShopping }} {{ i+1 }}</legend><label>{{ t.weekStart }} <input v-model="override.weekStart" type="date" required></label><label v-for="day in shoppingDays" :key="day.value"><input v-model="override.shoppingDays" type="checkbox" :value="day.value">{{ t[day.key] }}</label><button type="button" @click="draft.weeklyShoppingOverrides?.splice(i,1)">{{ t.remove }}</button></fieldset><button type="button" @click="draft.weeklyShoppingOverrides?.push({weekStart:'',shoppingDays:[]})">{{ t.addShoppingOverride }}</button></fieldset>
       <p v-if="draft.mode==='disabled'">{{ t.disabledHint }}</p><p v-else-if="draft.mode==='staples'">{{ t.staplesHint }}</p><p v-else-if="draft.mode==='flexible'">{{ t.flexibleHint }}</p><p v-else>{{ t.scheduledHint }}</p><fieldset v-if="draft.mode!=='disabled' && draft.mode!=='staples'"><legend>{{ t.meals }}</legend><p>{{ t.notUsed }}</p>
-        <div v-for="(meal,i) in draft.meals" :key="meal.id" class="household-card">
+        <div v-for="(meal,i) in draft.meals" :key="meal.id" class="household-card feature-card"><h4>{{ meal.date || t.flexible }} · {{ mealTypes.types.find(type=>type.id===meal.mealTypeId)?.name || t.mealType }}</h4>
           <label>{{ t.mealType }} <select v-model="meal.mealTypeId" :aria-label="`${t.mealType} ${i+1}`" required @change="mealTypeChanged(meal)"><option v-for="type in mealTypes.types" :key="type.id" :value="type.id" :disabled="type.mode==='disabled' || type.mode==='staples'">{{ type.name }} ({{ t[type.mode] }})</option></select></label><p v-if="mealTypeInactive(meal)">{{ t.inactiveType }}</p>
           <label>{{ t.kind }} <select v-model="meal.kind" :aria-label="`${t.kind} ${i+1}`" @change="kindChanged(meal)"><option value="scheduled">{{ t.scheduled }}</option><option value="flexible">{{ t.flexible }}</option></select></label>
           <label v-if="meal.kind==='flexible'"><input v-model="meal.used" type="checkbox" @change="usedChanged(meal)">{{ t.markUsed }}</label><label v-if="meal.kind==='scheduled' || meal.used">{{ t.date }} <input v-model="meal.date" type="date" :min="draft.startDate" :max="draft.endDate" required></label>
@@ -101,7 +103,7 @@ void load();
         <fieldset><legend>{{ t.exceptions }}</legend><div v-for="(exception,j) in rule.exceptions" :key="j"><label>{{ t.date }} <input v-model="exception.date" type="date" required></label><label><input v-model="exception.skip" type="checkbox">{{ t.skip }}</label><label v-if="!exception.skip">{{ t.override }} <input v-model="exception.portions" inputmode="decimal"></label><button type="button" @click="rule.exceptions.splice(j,1)">{{ t.remove }}</button></div><button type="button" @click="rule.exceptions.push({date:rule.anchorDate,skip:true})">{{ t.addException }}</button></fieldset>
         <button type="button" @click="draft.recurrences?.splice(i,1)">{{ t.remove }}</button>
       </div></template><button type="button" @click="addRule">{{ t.addRule }}</button></fieldset>
-      <button type="submit" :disabled="busy">{{ selected ? t.save : t.create }}</button>
+      <button class="household-primary" type="submit" :disabled="busy">{{ selected ? t.save : t.create }}</button>
     </form>
     <template v-if="selected">
       <section :aria-label="t.conflicts"><h3>{{ t.conflicts }}</h3><p v-if="!conflicts.length">{{ t.noConflicts }}</p><ul><li v-for="(item,i) in conflicts" :key="i">{{ item.severity }}: {{ item.message }}</li></ul></section>
@@ -112,3 +114,14 @@ void load();
     </template>
   </section>
 </template>
+
+<style scoped>
+.feature-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; }
+.feature-section { border-top:1px solid var(--divider); padding-top:1rem; margin-top:1rem; }
+.feature-section > summary { cursor:pointer; font-weight:600; padding:.5rem 0; }
+.feature-list { list-style:none; padding:0; margin:.75rem 0; }
+.feature-list li { display:flex; flex-wrap:wrap; gap:.75rem; justify-content:space-between; align-items:center; border-bottom:1px solid var(--divider); padding:.75rem 0; }
+.feature-list p { margin:.25rem 0 0; }
+.feature-card { border:1px solid var(--divider); border-radius:.5rem; padding:1rem; margin:.75rem 0; display:grid; gap:.75rem; }
+.feature-card h4 { margin:0; }
+</style>
