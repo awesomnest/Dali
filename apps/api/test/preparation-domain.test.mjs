@@ -81,3 +81,13 @@ test('historical completed nodes do not claim a current planned meal',()=>{
  assert.doesNotThrow(()=>analyzePreparationGraph([completed,planned],[]));
  assert.throws(()=>analyzePreparationGraph([planned,node(ids[2],{mealId:ids[3]})],[]),/duplicate linked meal/i);
 });
+
+test('execution time retains a known local date and offset across UTC day boundaries',async()=>{
+ const {executionTime}=await import('../dist/preparation/time.js');
+ assert.deepEqual(executionTime('2026-01-05T00:15:00+01:00'),{occurredAt:'2026-01-04T23:15:00.000Z',localDate:'2026-01-05',utcOffsetMinutes:60});
+ assert.deepEqual(executionTime('2026-01-04T23:45:00-05:30'),{occurredAt:'2026-01-05T05:15:00.000Z',localDate:'2026-01-04',utcOffsetMinutes:-330});
+ assert.deepEqual(executionTime('2026-01-05T10:00:00Z'),{occurredAt:'2026-01-05T10:00:00.000Z',localDate:'2026-01-05',utcOffsetMinutes:0});
+ assert.equal(executionTime('2026-01-05T10:00:00+14:00').utcOffsetMinutes,840);
+ assert.equal(executionTime('2026-01-05T10:00:00-14:00').utcOffsetMinutes,-840);
+ for(const invalid of ['2026-02-30T10:00:00Z','2026-01-05T10:00:00-00:00','2026-01-05T10:00:00','2026-01-05T10:00:00+25:00','2026-01-05T10:00:00+14:01','2026-01-05T10:00:00-14:01','2026-01-05T10:00:00+23:59'])assert.throws(()=>executionTime(invalid));
+});

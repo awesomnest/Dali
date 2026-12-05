@@ -18,6 +18,8 @@ import { RecipesController } from './recipes/controller.js';
 import { DiscoveryController, ExceptionsController } from './shopping/discovery-controller.js';
 import { ShoppingController } from './shopping/controller.js';
 import { PlansController } from './planning/controller.js';
+import { FeedbackController } from './feedback/controller.js';
+import { FeedbackHistoryController } from './feedback/history-controller.js';
 import { PreparationController, ExecutionController } from './preparation/controller.js';
 import { MonetController } from './monet.js';
 import { MonetScheduleController } from './monet/schedule-controller.js';
@@ -89,7 +91,7 @@ class QueueLifecycle implements OnApplicationShutdown, OnModuleInit {
   async onApplicationShutdown(): Promise<void> { if(this.timer) clearInterval(this.timer); if(this.running) await this.running; await Promise.all([queue.close(), pool.end()]); }
 }
 
-@Module({ controllers: [HealthController, AuthController, PrivacyController, HouseholdController, SettingsController, CatalogueController, InventoryController, DiscoveryController, ExceptionsController, ShoppingController, RecipesController, PlansController, PreparationController, ExecutionController, MonetController, MonetScheduleController, MonetPurchasesController, MonetCatalogueController], providers: [QueueLifecycle] })
+@Module({ controllers: [HealthController, AuthController, PrivacyController, HouseholdController, SettingsController, CatalogueController, InventoryController, DiscoveryController, ExceptionsController, ShoppingController, RecipesController, PlansController, FeedbackHistoryController, FeedbackController, PreparationController, ExecutionController, MonetController, MonetScheduleController, MonetPurchasesController, MonetCatalogueController], providers: [QueueLifecycle] })
 class AppModule {}
 
 async function bootstrap(): Promise<void> {

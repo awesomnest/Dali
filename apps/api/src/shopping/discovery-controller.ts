@@ -7,7 +7,7 @@ import { listExceptions, respond } from './exceptions.js';
 
 @ApiTags('recipes') @ApiCookieAuth() @Controller('recipes')
 export class DiscoveryController {
- @Get('discover') @ApiQuery({name:'cuisine',required:false,type:String,description:'Exact cuisine name; recipes with unknown cuisine do not match.'}) @ApiQuery({name:'mealTypeId',required:false,type:String,format:'uuid',description:'Household meal type; recipes without metadata do not match.'}) @ApiOperation({summary:'Discover local recipes and explain missing ingredients'}) @ApiOkResponse({schema:{type:'object',required:['items'],properties:{items:{type:'array',items:{type:'object'}}}}})
+ @Get('discover') @ApiQuery({name:'minRating',required:false,type:Number,minimum:1,maximum:5,description:'Minimum mean enjoyment among explicit adult ratings; unknown ratings are excluded.'}) @ApiQuery({name:'cuisine',required:false,type:String,description:'Exact cuisine name; recipes with unknown cuisine do not match.'}) @ApiQuery({name:'mealTypeId',required:false,type:String,format:'uuid',description:'Household meal type; recipes without metadata do not match.'}) @ApiOperation({summary:'Discover local recipes and explain missing ingredients'}) @ApiOkResponse({schema:{type:'object',required:['items'],properties:{items:{type:'array',items:{type:'object'}}}}})
  async discover(@Req() req:Request,@Query() query:Record<string,unknown>){const actor=await householdUser(req,'manage');return discover(query,actor.id);}
 }
 @ApiTags('shopping') @ApiCookieAuth() @Controller('shopping/exceptions')

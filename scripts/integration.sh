@@ -86,3 +86,11 @@ SHOPPING_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/shopping.integ
 DISCOVERY_TEST_OWNER_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_discovery_test" \
 DISCOVERY_TEST_RUNTIME_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_discovery_test" \
 DISCOVERY_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/discovery.integration.test.mjs
+
+FEEDBACK_TEST_OWNER_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_feedback_test" \
+FEEDBACK_TEST_RUNTIME_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_feedback_test" \
+FEEDBACK_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/feedback.integration.test.mjs
+
+HISTORY_TEST_OWNER_URL="postgresql://dali_migrator:synthetic_migrator@${CI_DB_HOST}:${CI_DB_PORT}/dali_history_test" \
+HISTORY_TEST_RUNTIME_URL="postgresql://dali_runtime:synthetic_runtime@${CI_DB_HOST}:${CI_DB_PORT}/dali_history_test" \
+HISTORY_TEST_REDIS_URL="$CI_REDIS_URL" node --test apps/api/test/feedback-history.integration.test.mjs

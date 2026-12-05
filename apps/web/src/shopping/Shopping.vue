@@ -7,6 +7,7 @@ import { plans, newId, type MealType, type Plan } from '../plans/client';
 import { recipes, type Recipe } from '../recipes/client';
 import { settingsApi, type Storage } from '../settings/client';
 import { shopping, type ActualItem, type DiscoveryItem, type DiscoverQuery, type FlexibleUsage, type ShoppingItem, type ShoppingList, type StockException } from './client';
+import { feedbackMessages } from '../feedback/messages';
 import { shoppingMessages } from './messages';
 
 const props=defineProps<{locale:Locale}>();
@@ -15,7 +16,7 @@ const lists=ref<ShoppingList[]>([]), planList=ref<Plan[]>([]), ingredients=ref<I
 const selected=ref<ShoppingList>(), draft=ref<ShoppingItem[]>([]), sourcePlanId=ref<string|null>(null), usage=ref<Record<string,string>>({}), actual=ref<ActualItem[]>([]), pendingConfirm=ref<{id:string;body:{idempotencyKey:string;revision:number;items:ActualItem[]}}>();
 const includeDeferred=ref(false);
 const busy=ref(false), loading=ref(true), feedback=ref<'saved'|'confirmed'|'responseSaved'|'error'|'conflict'>(), exceptionStatus=ref<Record<string,string>>({}), exceptionQuantity=ref<Record<string,string>>({}), responseKeys=ref<Record<string,{key:string;payload:string}>>({});
-const query=ref<DiscoverQuery>({q:'',portions:'',maxMinutes:'',equipment:'',shoppingTolerance:'',storage:'',cuisine:'',mealTypeId:'',locale:props.locale});
+const query=ref<DiscoverQuery>({q:'',portions:'',maxMinutes:'',equipment:'',shoppingTolerance:'',storage:'',cuisine:'',mealTypeId:'',minRating:'',locale:props.locale});
 const clone=<T,>(v:T):T=>JSON.parse(JSON.stringify(v)) as T;
 const dirty=computed(()=>!!selected.value && JSON.stringify(draft.value)!==JSON.stringify(selected.value.items));
 const sourcePlan=computed(()=>planList.value.find(p=>p.id===(selected.value?.sourcePlanId??sourcePlanId.value)));
@@ -101,7 +102,7 @@ void load();
     </form>
    </section>
    <section aria-labelledby="discover-title"><h3 id="discover-title">{{ t.discover }}</h3><p>{{ t.searchHint }}</p><form class="household-form" @submit.prevent="discover">
-    <label>{{ t.search }} <input v-model.trim="query.q"></label><label>{{ t.portions }} <input v-model="query.portions" inputmode="decimal"></label><label>{{ t.maxMinutes }} <input v-model="query.maxMinutes" inputmode="numeric"></label><label>{{ t.equipment }} <input v-model.trim="query.equipment"></label><label>{{ t.cuisine }} <input v-model.trim="query.cuisine"></label><label>{{ t.mealType }} <select v-model="query.mealTypeId"><option value="">{{ t.allMeals }}</option><option v-for="type in mealTypes" :key="type.id" :value="type.id">{{ type.name }}</option></select></label><label>{{ t.tolerance }} <input v-model="query.shoppingTolerance" inputmode="numeric"></label><label>{{ t.storage }} <input v-model.trim="query.storage"></label><button type="submit" :disabled="busy">{{ t.find }}</button>
+    <label>{{ t.search }} <input v-model.trim="query.q"></label><label>{{ t.portions }} <input v-model="query.portions" inputmode="decimal"></label><label>{{ t.maxMinutes }} <input v-model="query.maxMinutes" inputmode="numeric"></label><label>{{ t.equipment }} <input v-model.trim="query.equipment"></label><label>{{ t.cuisine }} <input v-model.trim="query.cuisine"></label><label>{{ t.mealType }} <select v-model="query.mealTypeId"><option value="">{{ t.allMeals }}</option><option v-for="type in mealTypes" :key="type.id" :value="type.id">{{ type.name }}</option></select></label><label>{{ feedbackMessages[locale].minRating }} <select v-model="query.minRating"><option value="">{{ feedbackMessages[locale].anyRating }}</option><option v-for="n in 5" :key="n" :value="String(n)">{{ n }}</option></select></label><label>{{ t.tolerance }} <input v-model="query.shoppingTolerance" inputmode="numeric"></label><label>{{ t.storage }} <input v-model.trim="query.storage"></label><button type="submit" :disabled="busy">{{ t.find }}</button>
    </form><ul v-if="discoveryWarnings.length" role="alert"><li v-for="(message,i) in discoveryWarnings" :key="i">{{ discoveryWarning(message) }}</li></ul><p v-if="results&&!results.length&&!discoveryWarnings.length">{{ t.none }}</p><ul v-if="results"><li v-for="result in results" :key="`${result.recipeId}-${result.version}`"><strong>{{ result.title }}</strong> · {{ t.score }} {{ result.score }}
     <p>{{ t.missing }}:</p><ul><li v-for="(missing,i) in result.missing" :key="i">{{ itemName(missing.ingredientId) }}: {{ missing.quantity || t.quantityUnknown }} {{ missing.unit }}</li></ul>
     <p v-if="result.availablePreparations.length">{{ t.available }}:</p><ul><li v-for="batch in result.availablePreparations" :key="batch.id">{{ batch.name }}: {{ batch.available }} {{ batch.unit }}</li></ul>

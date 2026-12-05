@@ -5,8 +5,8 @@ export interface ShoppingList {id:string;revision:number;sourcePlanId:string|nul
 export interface FlexibleUsage {mealId:string;portions:string}
 export interface ActualItem {itemId:string|null;ingredientId:string;variantId:string|null;location:string;unit:string;quantity:string;unavailable:boolean}
 export interface StockException {ingredientId:string;variantId:string|null;location:string;unit:string;quantity:string;confidence:string;revision:number;status:string|null}
-export interface DiscoveryItem {recipeId:string;version:number;title:string;missing:{ingredientId:string;quantity:string;unit:string}[];availablePreparations:{id:string;name:string;available:string;unit:string}[];score:number}
-export interface DiscoverQuery {q:string;portions:string;maxMinutes:string;equipment:string;shoppingTolerance:string;storage:string;cuisine:string;mealTypeId:string;locale:string}
+export interface DiscoveryItem {recipeId:string;version:number;title:string;missing:{ingredientId:string;quantity:string;unit:string}[];availablePreparations:{id:string;name:string;available:string;unit:string}[];score:number;rating:number|null}
+export interface DiscoverQuery {q:string;portions:string;maxMinutes:string;equipment:string;shoppingTolerance:string;storage:string;cuisine:string;mealTypeId:string;minRating:string;locale:string}
 export const shopping={
  lists:()=>authenticatedRead<ShoppingList[]>('shopping/lists'),
  get:(id:string)=>authenticatedRead<ShoppingList>(`shopping/lists/${id}`),
