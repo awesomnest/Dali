@@ -1,0 +1,107 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { createServer } from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+
+const ownerUrl = process.env.PREPARATION_GRAPH_TEST_OWNER_URL;
+const runtimeUrl = process.env.PREPARATION_GRAPH_TEST_RUNTIME_URL;
+const redisUrl = process.env.PREPARATION_GRAPH_TEST_REDIS_URL;
+const repository = fileURLToPath(new URL('../../../', import.meta.url));
+const api = fileURLToPath(new URL('../', import.meta.url));
+
+function migrate(...args) {
+  return execFileSync('npm', ['run', 'migrate', '--workspace', '@dali/api', '--', ...args], {
+    cwd: repository, env: { ...process.env, DATABASE_URL: ownerUrl }, encoding: 'utf8',
+  });
+}
+
+async function availablePort() {
+  const listener = createServer();
+  await new Promise(resolve => listener.listen(0, '127.0.0.1', resolve));
+  const port = listener.address().port;
+  await new Promise(resolve => listener.close(resolve));
+  return port;
+}
+
+function client(base, cookies = {}) {
+  const jar = { ...cookies };
+  return async (path, method = 'GET', body, csrf = true) => {
+    const headers = { cookie: Object.entries(jar).map(([key, value]) => `${key}=${value}`).join('; ') };
+    if (csrf && method !== 'GET' && jar.dali_csrf) headers['x-csrf-token'] = jar.dali_csrf;
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    const response = await fetch(base + path, { method, headers, body: JSON.stringify(body) });
+    for (const cookie of response.headers.getSetCookie()) {
+      const [pair] = cookie.split(';');
+      const [key, value] = pair.split('=');
+      jar[key] = value;
+    }
+    return { status: response.status, data: await response.json() };
+  };
+}
+
+async function seedSession(owner, role) {
+  const id = randomUUID();
+  const access = createHash('sha256').update(id).digest('hex');
+  const digest = value => createHash('sha256').update(value).digest('hex');
+  await owner.query('INSERT INTO users (id,email,password_hash,role) VALUES ($1,$2,$3,$4)',
+    [id, role.toLowerCase() + '-' + id + '@example.invalid', 'unused-test-session-hash', role]);
+  await owner.query(`
+    INSERT INTO auth_sessions (id,family_id,user_id,token_hash,access_hash,access_expires_at,expires_at,family_expires_at)
+    VALUES ($1,$2,$3,$4,$5,now()+interval '15 minutes',now()+interval '7 days',now()+interval '30 days')`,
+  [randomUUID(), randomUUID(), id, digest(randomUUID()), digest(access)]);
+  return { id, access };
+}
+
+async function startServer() {
+  const port = await availablePort();
+  const base = `http://127.0.0.1:${port}`;
+  const server = spawn(process.execPath, ['dist/main.js'], {
+    cwd: api,
+    env: {
+      ...process.env, DATABASE_URL: runtimeUrl, REDIS_URL: redisUrl, API_HOST: '127.0.0.1', API_PORT: String(port),
+      NODE_ENV: 'test', COOKIE_SECURE: 'false', PRIVACY_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+    },
+    stdio: 'ignore',
+  });
+
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try { if ((await fetch(base + '/ready')).ok) return { base, server }; } catch { /* Starting. */ }
+    if (server.exitCode !== null) break;
+    await delay(100);
+  }
+  server.kill('SIGTERM');
+  throw new Error('API did not start');
+}
+
+test('preparation rebases on approved plan and reservations release safely', { skip: !ownerUrl || !runtimeUrl || !redisUrl, timeout: 90000 }, async () => {
+  const owner=new pg.Client({connectionString:ownerUrl}); let server;
+  try {
+    await owner.connect(); migrate();
+    const adult=await seedSession(owner,'ADULT');
+    await owner.query('UPDATE household_settings SET "values"=$1',[JSON.stringify({kitchen:{storage:[{name:'Fridge',type:'fridge'}]}})]);
+    execFileSync(process.execPath,['deploy/postgres/grant-runtime.mjs'],{cwd:repository,env:{...process.env,DATABASE_URL:ownerUrl}});
+    const live=await startServer(); server=live.server;
+    const user=client(live.base,{dali_session:adult.access}); await user('/auth/csrf');
+    const plan=await user('/plans','POST',{data:{startDate:'2026-12-01',endDate:'2026-12-07',mode:'scheduled',meals:[]}}); assert.equal(plan.status,201,JSON.stringify(plan));
+    assert.equal((await user(`/plans/${plan.data.id}/approve`,'POST',{revision:1})).status,201);
+    const item={ingredientId:'d4110000-0000-4000-8000-000000000001',variantId:null,location:'Fridge',unit:'g'};
+    const opened=await user('/inventory/events','POST',{idempotencyKey:'graph-open',kind:'opening',...item,quantity:'1000',confidence:'exact',uncertainty:'',reason:'count',source:'manual'}); assert.equal(opened.status,201,JSON.stringify(opened));
+    const reserved=await user('/inventory/reservations','POST',{idempotencyKey:'graph-reserve',...item,quantity:'100',reason:'prep'});assert.equal(reserved.status,201,JSON.stringify(reserved));
+    const node={id:randomUUID(),recipeId:null,recipeVersion:null,targetPortions:'4',actualPortions:null,plannedAt:'2026-12-10T10:00:00Z',status:'planned',storage:null,defrostAt:null,reservationIds:[reserved.data.id]};
+    const graph=await user('/preparations','POST',{sourcePlanId:plan.data.id,sourcePlanRevision:1,nodes:[node],edges:[]});assert.equal(graph.status,201,JSON.stringify(graph));assert.equal(graph.data.needsRevalidation,false);
+    const editedPlan=await user(`/plans/${plan.data.id}`,'PUT',{revision:1,data:plan.data.data}); assert.equal(editedPlan.status,200,JSON.stringify(editedPlan));
+    assert.equal((await user(`/preparations/${graph.data.id}`)).data.needsRevalidation,true);
+    const rebase={revision:1,sourcePlanId:plan.data.id,sourcePlanRevision:2,nodes:[node],edges:[]};
+    assert.equal((await user(`/preparations/${graph.data.id}`,'PUT',rebase)).status,409);
+    assert.equal((await user(`/plans/${plan.data.id}/approve`,'POST',{revision:2})).status,201);
+    const rebased=await user(`/preparations/${graph.data.id}`,'PUT',rebase);assert.equal(rebased.status,200,JSON.stringify(rebased));assert.equal(rebased.data.needsRevalidation,false);assert.equal(rebased.data.nodes[0].id,node.id);
+    const removed=await user(`/preparations/${graph.data.id}`,'PUT',{...rebase,revision:2,nodes:[{...node,reservationIds:[]}]});assert.equal(removed.status,200,JSON.stringify(removed));
+    assert.equal(Number((await owner.query('SELECT count(*) FROM inventory_reservation_releases WHERE reservation_id=$1',[reserved.data.id])).rows[0].count),1);
+    assert.equal((await user(`/preparations/${graph.data.id}`,'PUT',{...rebase,revision:3})).status,409);
+    const releaseEvents=await owner.query("SELECT reserved_delta::text FROM inventory_events WHERE kind='release' AND source='preparation' AND ingredient_id=$1",[item.ingredientId]);assert.equal(releaseEvents.rowCount,1);assert.equal(releaseEvents.rows[0].reserved_delta,'-100.000000');
+  } finally { if(server)server.kill('SIGTERM'); await owner.end(); }
+});
