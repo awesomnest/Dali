@@ -115,12 +115,12 @@ void load();
 </script>
 
 <template>
-  <section id="catalogue-panel" class="household-panel" aria-labelledby="catalogue-title" :aria-busy="busy">
+  <section id="catalogue-panel" class="household-panel catalogue-workspace" aria-labelledby="catalogue-title" :aria-busy="busy">
     <h2 id="catalogue-title" tabindex="-1">{{ t.title }}</h2>
     <p v-if="feedback === 'saved'" role="status">{{ t.saved }}</p>
     <p v-else-if="feedback" class="error" role="alert">{{ t[feedback] }}</p>
     <h3>{{ t.ingredients }}</h3>
-    <form class="household-form" role="search" @submit.prevent="search">
+    <form class="household-form catalogue-search" role="search" @submit.prevent="search">
       <label>{{ t.search }}<input v-model.trim="query" type="search"></label>
       <div class="household-actions"><button type="submit" :disabled="busy">{{ t.searchButton }}</button><button type="button" :disabled="busy" @click="edit()">{{ t.add }}</button></div>
     </form>
@@ -201,3 +201,16 @@ void load();
     </li></ul>
   </section>
 </template>
+
+<style scoped>
+.catalogue-workspace { display: grid; gap: 1rem; }
+.catalogue-workspace > h2, .catalogue-workspace > h3, .catalogue-workspace > p { margin: 0; }
+.catalogue-workspace > h3, .catalogue-details { border-top: 1px solid var(--divider); padding-top: 1rem; }
+.catalogue-search { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
+.catalogue-search > label { display: grid; gap: .25rem; flex: 1 1 16rem; }
+.catalogue-workspace > .household-list { margin: 0; }
+.catalogue-review { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+.catalogue-review > label { display: grid; gap: .25rem; }
+.catalogue-details dl { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem; }
+.catalogue-details dd { margin: 0; overflow-wrap: anywhere; }
+</style>

@@ -13,6 +13,8 @@ const base = computed(() => messages[props.locale]);
 const ingredients = ref<Ingredient[]>([]); const variants = ref<Variant[]>([]); const products = ref<Product[]>([]);
 const locations = ref<Storage[]>([]); const balances = ref<Balance[]>([]); const events = ref<StockEvent[]>([]);
 const reservations = ref<Reservation[]>([]); const batches = ref<Batch[]>([]); const batchHistory = ref<BatchEvent[]>([]);
+const stockQuery = ref(''); const stockLocation = ref('');
+const visibleBalances = computed(() => balances.value.filter(entry => (!stockLocation.value || entry.location === stockLocation.value) && (!stockQuery.value.trim() || [name(entry.ingredientId), ingredients.value.find(item => item.id === entry.ingredientId)?.nameEn, ingredients.value.find(item => item.id === entry.ingredientId)?.nameSk].some(value => value?.toLocaleLowerCase(props.locale).includes(stockQuery.value.trim().toLocaleLowerCase(props.locale))))));
 const selectedBatch = ref(''); const busy = ref(false); const feedback = ref<'saved' | 'savedRefreshFailed' | 'error' | 'conflict'>();
 const kind = ref('opening'); const ingredientId = ref(''); const variantId = ref(''); const location = ref('');
 const unit = ref('g'); const quantity = ref(''); const confidence = ref<Confidence>('exact'); const reason = ref('');
@@ -115,7 +117,7 @@ void load();
 </script>
 
 <template>
-  <section id="inventory-panel" class="household-panel" aria-labelledby="inventory-title" :aria-busy="busy">
+  <section id="inventory-panel" class="household-panel inventory-workspace" aria-labelledby="inventory-title" :aria-busy="busy">
     <h2 id="inventory-title" tabindex="-1">{{ t.title }}</h2>
     <p v-if="busy" role="status">{{ base.loading }}</p>
     <p v-if="feedback === 'saved' || feedback === 'savedRefreshFailed'" role="status">{{ t[feedback] }}</p>
@@ -123,8 +125,9 @@ void load();
     <button v-if="feedback === 'error' || feedback === 'conflict' || feedback === 'savedRefreshFailed'" type="button" @click="load">{{ t.retry }}</button>
     <p v-if="!locations.length">{{ t.noStorage }}</p>
     <h3>{{ t.stock }}</h3>
-    <p v-if="!balances.length">{{ t.noStock }}</p>
-    <ul class="household-list"><li v-for="entry in balances" :key="`${entry.ingredientId}:${entry.variantId}:${entry.location}:${entry.unit}`">
+    <div class="inventory-toolbar" role="search"><label>{{ props.locale === 'sk' ? 'Hľadať zásoby' : 'Search stock' }}<input v-model="stockQuery" type="search"></label><label>{{ t.location }}<select v-model="stockLocation"><option value="">{{ props.locale === 'sk' ? 'Všetky miesta' : 'All locations' }}</option><option v-for="item in locations" :key="item.name" :value="item.name">{{ item.name }}</option></select></label></div>
+    <p v-if="!visibleBalances.length">{{ t.noStock }}</p>
+    <ul class="household-list"><li v-for="entry in visibleBalances" :key="`${entry.ingredientId}:${entry.variantId}:${entry.location}:${entry.unit}`">
       <div><strong>{{ name(entry.ingredientId) }}</strong><span v-if="entry.variantId">{{ productName(entry.variantId) }}</span><span>{{ entry.location }} · {{ entry.quantity }} {{ entry.unit }} · {{ t.reserved }} {{ entry.reserved }} · {{ t.available }} {{ entry.available }}</span><span>{{ t.confidence }}: {{ t[entry.confidence] }}<template v-if="entry.confidence !== 'exact'"> · {{ t.lowConfidence }}</template><template v-if="entry.uncertainty?.length"> · {{ entry.uncertainty.join(', ') }}</template></span></div>
     </li></ul>
     <h3>{{ t.adjustment }}</h3>
@@ -174,3 +177,12 @@ void load();
     </template>
   </section>
 </template>
+
+<style scoped>
+.inventory-workspace { display: grid; gap: 1rem; }
+.inventory-workspace > h2, .inventory-workspace > h3, .inventory-workspace > p { margin: 0; }
+.inventory-workspace > h3 { border-top: 1px solid var(--divider); padding-top: 1rem; }
+.inventory-toolbar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
+.inventory-toolbar label { display: grid; gap: .25rem; flex: 1 1 14rem; }
+.inventory-workspace > .household-list { margin: 0; }
+</style>
