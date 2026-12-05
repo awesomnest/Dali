@@ -55,3 +55,29 @@ test('completed preparations require a recorded actual yield, including zero yie
   assert.throws(()=>analyzePreparationGraph([node(ids[0],{status:'completed',actualPortions:null})],[]),/actual yield/i);
   assert.deepEqual(analyzePreparationGraph([node(ids[0],{status:'completed',actualPortions:'0'})],[]).conflicts,[]);
 });
+
+test('component ingredient provenance distinguishes unknown, none, and unique UUID mappings',()=>{
+  const nodes=[node(ids[0]),node(ids[1])];
+  const base=edge(ids[2],ids[0],ids[1],'1');
+  assert.doesNotThrow(()=>analyzePreparationGraph(nodes,[base]));
+  assert.doesNotThrow(()=>analyzePreparationGraph(nodes,[{...base,replacesIngredientIds:[]}]));
+  assert.doesNotThrow(()=>analyzePreparationGraph(nodes,[{...base,replacesIngredientIds:[ids[3]]}]));
+  assert.throws(()=>analyzePreparationGraph(nodes,[{...base,replacesIngredientIds:[ids[3],ids[3]]}]),/mapping/i);
+  assert.throws(()=>analyzePreparationGraph(nodes,[{...base,replacesIngredientIds:['not-a-uuid']}]),/mapping/i);
+});
+
+
+test('linked meals require unique valid IDs while legacy nodes remain independent',()=>{
+ const first=node(ids[0],{mealId:ids[3]}), second=node(ids[1]);
+ assert.doesNotThrow(()=>analyzePreparationGraph([first,second],[]));
+ assert.doesNotThrow(()=>analyzePreparationGraph([node(ids[0],{mealId:null}),second],[]));
+ assert.throws(()=>analyzePreparationGraph([first,{...second,mealId:ids[3]}],[]),/duplicate linked meal/i);
+ assert.throws(()=>analyzePreparationGraph([{...first,mealId:'not-a-uuid'}],[]),/linked meal/i);
+});
+
+test('historical completed nodes do not claim a current planned meal',()=>{
+ const completed=node(ids[0],{mealId:ids[3],status:'completed',actualPortions:'2'});
+ const planned=node(ids[1],{mealId:ids[3]});
+ assert.doesNotThrow(()=>analyzePreparationGraph([completed,planned],[]));
+ assert.throws(()=>analyzePreparationGraph([planned,node(ids[2],{mealId:ids[3]})],[]),/duplicate linked meal/i);
+});

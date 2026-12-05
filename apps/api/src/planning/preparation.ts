@@ -2,6 +2,7 @@ import { batchAmount } from '../inventory/batch.js';
 
 export type PreparationNode = {
   id: string;
+  mealId?: string | null;
   recipeId: string | null;
   recipeVersion: number | null;
   targetPortions: string;
@@ -12,7 +13,7 @@ export type PreparationNode = {
   defrostAt: string | null;
   reservationIds: string[];
 };
-export type PreparationEdge = { id: string; sourceId: string; targetId: string; quantity: string };
+export type PreparationEdge = { id: string; sourceId: string; targetId: string; quantity: string; replacesIngredientIds?: string[] };
 export type PreparationConflict = {
   code: 'shortage' | 'cancelled_dependency' | 'source_not_ready' | 'defrost_required' | 'defrost_timing' | 'storage_timing' | 'upstream_conflict';
   nodeId: string;
@@ -44,9 +45,10 @@ function format(value: bigint): string {
 export function analyzePreparationGraph(nodes: PreparationNode[], edges: PreparationEdge[]): PreparationAnalysis {
   if (!Array.isArray(nodes) || !Array.isArray(edges) || nodes.length > 500 || edges.length > 2000) throw new RangeError('Invalid graph');
   const byId = new Map<string, PreparationNode>();
-  const times = new Map<string, number>();
+  const times = new Map<string, number>(), linkedMeals = new Set<string>();
   for (const n of nodes) {
     if (!n || !uuid(n.id) || byId.has(n.id)) throw new RangeError('Invalid or duplicate node id');
+    if (n.mealId!=null) { if (!uuid(n.mealId) || (n.status==='planned' && linkedMeals.has(n.mealId.toLowerCase()))) throw new RangeError('Invalid or duplicate linked meal'); if(n.status==='planned')linkedMeals.add(n.mealId.toLowerCase()); }
     if ((n.recipeId === null) !== (n.recipeVersion === null) || (n.recipeId !== null && (!uuid(n.recipeId) || !Number.isSafeInteger(n.recipeVersion) || n.recipeVersion! < 1))) throw new RangeError('Invalid recipe reference');
     quantity(n.targetPortions, true);
     if (n.actualPortions !== null) quantity(n.actualPortions);
@@ -62,6 +64,7 @@ export function analyzePreparationGraph(nodes: PreparationNode[], edges: Prepara
   for (const e of edges) {
     if (!e || !uuid(e.id) || edgeIds.has(e.id)) throw new RangeError('Invalid or duplicate edge id');
     if (!byId.has(e.sourceId) || !byId.has(e.targetId)) throw new RangeError('Unknown graph endpoint');
+    if (e.replacesIngredientIds !== undefined && (!Array.isArray(e.replacesIngredientIds) || e.replacesIngredientIds.length>500 || e.replacesIngredientIds.some(id=>!uuid(id)) || new Set(e.replacesIngredientIds.map(id=>id.toLowerCase())).size!==e.replacesIngredientIds.length)) throw new RangeError('Invalid ingredient mapping');
     quantity(e.quantity,true); edgeIds.add(e.id); incoming.set(e.targetId,incoming.get(e.targetId)!+1); outgoing.get(e.sourceId)!.push(e);
   }
   const queue=nodes.filter(n=>incoming.get(n.id)===0).map(n=>n.id), order:string[]=[];

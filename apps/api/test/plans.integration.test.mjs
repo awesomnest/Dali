@@ -138,6 +138,12 @@ test('M3 upgrade, household permissions, revision conflicts, approval and audit'
     rule.exceptions=[{date:'2026-12-01',skip:true}];
     const resolved=await user(`/plans/${blocked.data.id}`,'PUT',{revision:1,data:{...blocked.data.data,recurrences:[rule]}});assert.equal(resolved.status,200,JSON.stringify(resolved));
     assert.equal((await user(`/plans/${blocked.data.id}/approve`,'POST',{revision:2})).status,201);
+    const purchase={id:randomUUID(),kind:'purchase',targetId:'d4110000-0000-4000-8000-000000000001',mealTypeId:null,anchorDate:'2026-12-01',intervalWeeks:1,weekdays:[2],months:[],defaultPortions:'1',priority:'required',exceptions:[]};
+    const legacyPurchase=await user('/plans','POST',{data:{...base,recurrences:[purchase]}});assert.equal(legacyPurchase.status,201,JSON.stringify(legacyPurchase));assert.equal(legacyPurchase.data.data.recurrences[0].confirmation,'required');
+    const optionalPurchase=await user('/plans','POST',{data:{...base,recurrences:[{...purchase,confirmation:'optional'}]}});assert.equal(optionalPurchase.status,201,JSON.stringify(optionalPurchase));
+    const loaded=await user(`/plans/${optionalPurchase.data.id}`);assert.equal(loaded.data.data.recurrences[0].confirmation,'optional');
+    const invalidPurchase=await user('/plans','POST',{data:{...base,recurrences:[{...purchase,confirmation:'automatic'}]}});assert.equal(invalidPurchase.status,400);
+    const invalidDish=await user('/plans','POST',{data:{...base,recurrences:[{...rule,confirmation:'optional'}]}});assert.equal(invalidDish.status,400);
     assert.ok(Number((await owner.query("SELECT count(*) FROM audit_events WHERE action LIKE 'plan.%'")).rows[0].count)>=4);
   } finally { if(server) server.kill('SIGTERM'); await Promise.all([owner.end(),runtime.end()]); }
 });

@@ -5,6 +5,7 @@ All notable changes are documented here following [Keep a Changelog 1.1.0](https
 ## [Unreleased]
 
 ### Added
+- Calculate and edit shared shopping lists, confirm actual purchases, review stock exceptions and discover recipes locally.
 - Plan reusable preparations and record cooking executions with fixed-precision portions, attendance, inventory deductions and compensating corrections.
 - Add revisioned household meal plans with flexible choices, recurrence and collaborative approval.
 - Add an optional MONET food-service connection with encrypted credentials, catalogue and purchase sync, explicit reconciliation, scheduled sync, recovery, and on-demand prices and offers.

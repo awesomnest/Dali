@@ -11,6 +11,7 @@ const ident={type:'string' as const,format:'uuid'};
 const instruction={type:'object' as const,required:['detailed'],additionalProperties:false,properties:{detailed:string,concise:string}};
 const translation={type:'object' as const,required:['title','instructions'],additionalProperties:false,properties:{title:string,instructions:instruction}};
 const recipe={type:'object' as const,additionalProperties:false,required:['title','locale','source','basePortions','ingredients','instructions','translations','timing','equipment','yield','storage'],properties:{
+ cuisine:{type:'string' as const,maxLength:120},mealTypeIds:{type:'array' as const,maxItems:100,uniqueItems:true,items:ident},
  title:string,locale:{type:'string' as const,enum:['en','sk']},source:string,basePortions:decimal,
  ingredients:{type:'array' as const,maxItems:200,items:{type:'object' as const,additionalProperties:false,required:['ingredientId','quantity','unit','scaling'],properties:{ingredientId:ident,quantity:decimal,unit:{type:'string' as const,enum:['g','kg','ml','l','piece']},qualityHint:string,substitutions:{type:'array' as const,items:ident},scaling:{type:'object' as const,additionalProperties:false,required:['mode'],properties:{mode:{type:'string' as const,enum:['linear','nonlinear']},note:string,overrideQuantity:decimal}}}}},
  instructions:instruction,translations:{type:'object' as const,additionalProperties:false,properties:{en:translation,sk:translation}},
