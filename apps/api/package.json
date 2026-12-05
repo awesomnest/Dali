@@ -1,12 +1,12 @@
 {
   "name": "@dali/api",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
-    "test": "tsc -p tsconfig.json && node --test test/config.test.mjs test/privacy.test.mjs test/settings-domain.test.mjs test/quantity.test.mjs test/inventory-batch.test.mjs test/recipe-domain.test.mjs test/monet.test.mjs test/monet-reconciliation.test.mjs test/monet-price.test.mjs test/monet-contract.test.mjs test/monet-live-prices.test.mjs",
+    "test": "tsc -p tsconfig.json && node --test test/config.test.mjs test/privacy.test.mjs test/settings-domain.test.mjs test/quantity.test.mjs test/inventory-batch.test.mjs test/recipe-domain.test.mjs test/monet.test.mjs test/monet-reconciliation.test.mjs test/monet-price.test.mjs test/monet-contract.test.mjs test/monet-live-prices.test.mjs test/plan-recurrence.test.mjs test/plan-service.test.mjs",
     "migrate": "prisma migrate deploy",
     "bootstrap": "node dist/bootstrap-admin.js"
   },
