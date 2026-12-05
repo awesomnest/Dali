@@ -99,6 +99,8 @@ test.describe('execution local time',()=>{
   await cooking.getByRole('button',{name:'Confirm cooking'}).press('Enter');
   await expect.poll(()=>calls.some(c=>c.method==='POST'&&c.path==='/api/executions')).toBe(true);
   expect(calls.find(c=>c.method==='POST'&&c.path==='/api/executions').body.occurredAt).toBe('2026-01-05T00:15:00+01:00');
+  await expect(panel.getByText('Cooking confirmed.')).toBeVisible();
+  await expect(cooking.getByRole('button',{name:'Confirm cooking'})).toBeEnabled();
   await cooking.getByLabel('Cooking time').fill('2026-07-05T00:15');
   await cooking.getByRole('button',{name:'Confirm cooking'}).press('Enter');
   await expect.poll(()=>calls.filter(c=>c.method==='POST'&&c.path==='/api/executions').length).toBe(2);
