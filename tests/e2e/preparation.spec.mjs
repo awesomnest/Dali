@@ -27,24 +27,24 @@ async function open(page,role='ADULT',seed=false){
   if(path==='/api/executions'&&method==='GET')return route.fulfill({json:executions});
   if(path==='/api/executions'&&method==='POST'){expect(req.headers()['x-csrf-token']).toBe('test-token');const body=req.postDataJSON();executions=[{id:'88888888-8888-4888-8888-888888888888',recipeId:body.recipeId,recipeVersion:body.recipeVersion,occurredAt:body.occurredAt,data:body,corrected:false}];return route.fulfill({json:executions[0]});}
   throw new Error(`Unexpected ${method} ${path}`);
- });await page.goto(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/');return calls;
+ });await page.goto(new URL('/preparation', process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/').toString());return calls;
 }
 test('adults can create a project and confirm actual portions and participation in EN and SK',async({page})=>{
- const calls=await open(page);await page.getByRole('button',{name:'Preparation and cooking'}).press('Enter');const panel=page.getByRole('region',{name:'Preparation and cooking'});
+ const calls=await open(page);const panel=page.getByRole('region',{name:'Preparation and cooking'});
  await panel.getByRole('button',{name:'New project'}).press('Enter');await panel.getByRole('button',{name:'Add preparation or meal'}).press('Enter');
  const node=panel.getByRole('group',{name:'Item 1'});await node.getByLabel('Recipe').selectOption({label:'Roast'});await node.getByLabel('Target portions').fill('6');await panel.getByRole('button',{name:'Save project'}).press('Enter');await expect(panel.getByRole('status')).toContainText('Saved.');
  const graph=calls.find(c=>c.method==='POST'&&c.path==='/api/preparations');expect(graph.body.nodes[0].targetPortions).toBe('6');
  const execution=panel.locator('form').last();await execution.getByRole('combobox',{name:'Recipe'}).selectOption({label:'Roast'});await execution.getByLabel('Planned portions').fill('6');await execution.getByLabel('Actually prepared portions').fill('5');await execution.getByLabel('Alex').selectOption('served');await execution.getByRole('button',{name:'Confirm cooking'}).press('Enter');await expect(panel.getByText('Cooking confirmed.')).toBeVisible();const request=calls.find(c=>c.method==='POST'&&c.path==='/api/executions').body;expect(request.referencePortions).toBe('4');expect(request.plannedPortions).toBe('6');expect(request.actualPortions).toBe('5');expect(request.servedMemberIds).toEqual([memberId]);expect(request.idempotencyKey).toMatch(/^[a-f0-9-]{36}$/);
- await page.locator('header').getByLabel('Language').selectOption('sk');await expect(page.getByRole('heading',{name:'Príprava a varenie'})).toBeVisible();await expect(page.getByRole('region',{name:'Príprava a varenie'}).getByText('Skutočne pripravené porcie').first()).toBeVisible();
+ await page.locator('header summary').click();await page.locator('header').getByLabel('Language').selectOption('sk');await expect(page.getByRole('heading',{name:'Príprava a varenie'})).toBeVisible();await expect(page.getByRole('region',{name:'Príprava a varenie'}).getByText('Skutočne pripravené porcie').first()).toBeVisible();
 });
-test('child sessions do not expose or request preparation',async({page})=>{const calls=await open(page,'CHILD');await expect(page.getByRole('button',{name:'Preparation and cooking'})).toHaveCount(0);expect(calls.some(c=>c.path.startsWith('/api/preparations')||c.path.startsWith('/api/executions'))).toBe(false);});
+test('child sessions do not expose or request preparation',async({page})=>{const calls=await open(page,'CHILD');await expect(page.getByRole('region',{name:'Preparation and cooking'})).toHaveCount(0);await expect(page.getByRole('link',{name:'Preparation',exact:true})).toHaveCount(0);expect(calls.some(c=>c.path.startsWith('/api/preparations')||c.path.startsWith('/api/executions'))).toBe(false);});
 
-test('prepared batch reservation is shown, sent with consumption, and can be released',async({page})=>{const calls=await open(page,'ADULT',true);await page.getByRole('button',{name:'Preparation and cooking'}).press('Enter');const panel=page.getByRole('region',{name:'Preparation and cooking'});await panel.getByRole('button',{name:'Open 77777777'}).press('Enter');const edge=panel.getByRole('group',{name:'Reusable component links 1'});await edge.getByLabel('Select batch and location').selectOption({label:'Roast batch · Fridge · 2'});await edge.getByRole('button',{name:'Reserve prepared batch'}).press('Enter');await expect(edge.getByText('Reserved:',{exact:false})).toBeVisible();const reservationCall=calls.find(c=>c.path.endsWith('/batch-reservations')&&c.method==='POST');expect(reservationCall.body.quantity).toBe('1');const form=panel.locator('form').last();await form.getByRole('combobox',{name:'Recipe'}).selectOption({label:'Roast'});await form.getByLabel('Preparation project (optional)').selectOption('77777777-7777-4777-8777-777777777777');await form.getByLabel('Preparation or meal').selectOption('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');await form.getByRole('button',{name:'Add prepared component'}).press('Enter');await form.getByLabel('Prepared-batch reservation').selectOption('dddddddd-dddd-4ddd-8ddd-dddddddddddd');await form.getByRole('button',{name:'Confirm cooking'}).press('Enter');await expect(panel.getByText('Cooking confirmed.')).toBeVisible();const executionCall=calls.find(c=>c.path==='/api/executions'&&c.method==='POST');expect(executionCall.body.components[0]).toMatchObject({batchId:'99999999-9999-4999-8999-999999999999',location:'Fridge',quantity:'1',reservationId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd'});await edge.getByRole('button',{name:'Release reservation'}).press('Enter');await expect(edge.getByText('Reserved:',{exact:false})).toHaveCount(0);});
+test('prepared batch reservation is shown, sent with consumption, and can be released',async({page})=>{const calls=await open(page,'ADULT',true);const panel=page.getByRole('region',{name:'Preparation and cooking'});await panel.getByRole('button',{name:'Open',exact:true}).press('Enter');const edge=panel.getByRole('group',{name:'Reusable component links 1'});await edge.getByLabel('Select batch and location').selectOption({label:'Roast batch · Fridge · 2'});await edge.getByRole('button',{name:'Reserve prepared batch'}).press('Enter');await expect(edge.getByText('Reserved:',{exact:false})).toBeVisible();const reservationCall=calls.find(c=>c.path.endsWith('/batch-reservations')&&c.method==='POST');expect(reservationCall.body.quantity).toBe('1');const form=panel.locator('form').last();await form.getByRole('combobox',{name:'Recipe'}).selectOption({label:'Roast'});await form.getByLabel('Preparation project (optional)').selectOption('77777777-7777-4777-8777-777777777777');await form.getByLabel('Preparation or meal').selectOption('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');await form.getByRole('button',{name:'Add prepared component'}).press('Enter');await form.getByLabel('Prepared-batch reservation').selectOption('dddddddd-dddd-4ddd-8ddd-dddddddddddd');await form.getByRole('button',{name:'Confirm cooking'}).press('Enter');await expect(panel.getByText('Cooking confirmed.')).toBeVisible();const executionCall=calls.find(c=>c.path==='/api/executions'&&c.method==='POST');expect(executionCall.body.components[0]).toMatchObject({batchId:'99999999-9999-4999-8999-999999999999',location:'Fridge',quantity:'1',reservationId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd'});await edge.getByRole('button',{name:'Release reservation'}).press('Enter');await expect(edge.getByText('Reserved:',{exact:false})).toHaveCount(0);});
 
 
 test('component ingredient provenance is keyboard accessible and localized',async({page})=>{
- const calls=await open(page,'ADULT',true);await page.getByRole('button',{name:'Preparation and cooking'}).press('Enter');
- const panel=page.getByRole('region',{name:'Preparation and cooking'});await panel.getByRole('button',{name:/Open 77777777/}).press('Enter');
+ const calls=await open(page,'ADULT',true);
+ const panel=page.getByRole('region',{name:'Preparation and cooking'});await panel.getByRole('button',{name:'Open',exact:true}).press('Enter');
  const link=panel.getByRole('group',{name:'Reusable component links 1'});
  await expect(link.getByText('Ingredient mapping is unknown.')).toBeVisible();
  await link.getByLabel('I know which ingredients this component replaces').press('Space');
@@ -52,26 +52,26 @@ test('component ingredient provenance is keyboard accessible and localized',asyn
  await panel.getByRole('button',{name:'Save project'}).press('Enter');
  await expect.poll(()=>calls.some(c=>c.method==='PUT'&&c.path==='/api/preparations/77777777-7777-4777-8777-777777777777')).toBe(true);
  const saved=calls.find(c=>c.method==='PUT'&&c.path==='/api/preparations/77777777-7777-4777-8777-777777777777');expect(saved.body.edges[0].replacesIngredientIds).toEqual([ingredientId]);
- await page.locator('header').getByLabel('Language').selectOption('sk');
+ await page.locator('header summary').click();await page.locator('header').getByLabel('Language').selectOption('sk');
  await expect(page.getByText('Suroviny nahradené touto zložkou')).toBeVisible();
  await expect(page.getByLabel('Cestoviny')).toBeChecked();
 });
 
 
 test('preparations explicitly link a plan meal and stay independent by default',async({page})=>{
- const calls=await open(page);await page.getByRole('button',{name:'Preparation and cooking'}).press('Enter');
+ const calls=await open(page);
  const panel=page.getByRole('region',{name:'Preparation and cooking'});await panel.getByRole('button',{name:'New project'}).press('Enter');
  await panel.locator('form').first().getByLabel('Source plan (optional)').selectOption(planId);await panel.getByRole('button',{name:'Add preparation or meal'}).press('Enter');
  const item=panel.getByRole('group',{name:'Item 1'});await expect(item.getByLabel('Linked plan meal')).toHaveValue('');
  await item.getByLabel('Linked plan meal').selectOption(planMealId);await panel.getByRole('button',{name:'Save project'}).press('Enter');
  await expect.poll(()=>calls.some(c=>c.method==='POST'&&c.path==='/api/preparations')).toBe(true);
  expect(calls.find(c=>c.method==='POST'&&c.path==='/api/preparations').body.nodes[0].mealId).toBe(planMealId);
- await page.locator('header').getByLabel('Language').selectOption('sk');await expect(page.getByText('Prepojené jedlo plánu')).toBeVisible();
+ await page.locator('header summary').click();await page.locator('header').getByLabel('Language').selectOption('sk');await expect(page.getByText('Prepojené jedlo plánu')).toBeVisible();
 });
 
 
 test('linked cooking uses the approved meal, attendance and pinned recipe version',async({page})=>{
- const calls=await open(page,'ADULT','bound');await page.getByRole('button',{name:'Preparation and cooking'}).press('Enter');
+ const calls=await open(page,'ADULT','bound');
  const panel=page.getByRole('region',{name:'Preparation and cooking'}), cooking=panel.locator('form').last();
  await cooking.getByLabel('Preparation project (optional)').selectOption('77777777-7777-4777-8777-777777777777');
  await cooking.getByLabel('Preparation or meal').selectOption('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
@@ -83,12 +83,12 @@ test('linked cooking uses the approved meal, attendance and pinned recipe versio
  const submitted=calls.find(c=>c.method==='POST'&&c.path==='/api/executions').body;expect(submitted.planId).toBe(planId);expect(submitted.mealId).toBe(planMealId);expect(submitted.recipeVersion).toBe(1);expect(submitted.eligibleMemberIds).toEqual([]);
 });
 
-test('actual ingredient override records a named substitution and reason',async({page})=>{const calls=await open(page,'ADULT','substitution');await page.getByRole('button',{name:'Preparation and cooking'}).press('Enter');const panel=page.getByRole('region',{name:'Preparation and cooking'}),form=panel.locator('form').last();await form.getByRole('combobox',{name:'Recipe'}).selectOption({label:'Roast'});await form.getByRole('button',{name:'Add ingredient from stock'}).press('Enter');const item=form.getByRole('group',{name:'Actual ingredients and substitutions 1'});await item.getByLabel('Recipe ingredient being used or replaced').selectOption(ingredientId);await expect(item.getByLabel('Reason for substitution')).toBeVisible();await item.getByLabel('Reason for substitution').fill('Pasta unavailable');await item.getByLabel('Quantity').fill('80');await form.getByRole('button',{name:'Confirm cooking'}).press('Enter');await expect(panel.getByText('Cooking confirmed.')).toBeVisible();const request=calls.find(c=>c.method==='POST'&&c.path==='/api/executions').body;expect(request.ingredients[0]).toMatchObject({ingredientId:substituteId,recipeIngredientId:ingredientId,quantity:'80',unit:'g',substitutionReason:'Pasta unavailable'});});
+test('actual ingredient override records a named substitution and reason',async({page})=>{const calls=await open(page,'ADULT','substitution');const panel=page.getByRole('region',{name:'Preparation and cooking'}),form=panel.locator('form').last();await form.getByRole('combobox',{name:'Recipe'}).selectOption({label:'Roast'});await form.getByRole('button',{name:'Add ingredient from stock'}).press('Enter');const item=form.getByRole('group',{name:'Actual ingredients and substitutions 1'});await item.getByLabel('Recipe ingredient being used or replaced').selectOption(ingredientId);await expect(item.getByLabel('Reason for substitution')).toBeVisible();await item.getByLabel('Reason for substitution').fill('Pasta unavailable');await item.getByLabel('Quantity').fill('80');await form.getByRole('button',{name:'Confirm cooking'}).press('Enter');await expect(panel.getByText('Cooking confirmed.')).toBeVisible();const request=calls.find(c=>c.method==='POST'&&c.path==='/api/executions').body;expect(request.ingredients[0]).toMatchObject({ingredientId:substituteId,recipeIngredientId:ingredientId,quantity:'80',unit:'g',substitutionReason:'Pasta unavailable'});});
 
 test.describe('execution local time',()=>{
  test.use({timezoneId:'Europe/Bratislava'});
  test('sends the entered date with its real local UTC offset',async({page})=>{
-  const calls=await open(page);await page.getByRole('button',{name:'Preparation and cooking'}).press('Enter');
+  const calls=await open(page);
   const panel=page.getByRole('region',{name:'Preparation and cooking'}), cooking=panel.locator('form').last();
   await cooking.getByRole('combobox',{name:'Recipe'}).selectOption({label:'Roast'});
   await cooking.getByLabel('Cooking time').fill('2026-03-29T02:30');

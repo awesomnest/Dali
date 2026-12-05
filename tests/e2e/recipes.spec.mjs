@@ -36,14 +36,15 @@ async function open(page, role = 'ADMIN', preference = 'detailed') {
     if (path === `/api/recipes/${recipe.id}/versions/1`) return route.fulfill({json:recipe});
     throw new Error(`Unexpected request ${method} ${path}`);
   });
-  await page.goto(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/');
+  await page.goto(new URL('/recipes', process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/').href);
   return requests;
 }
 
 test('recipes show keyboard-accessible views, scaling and saved preference in both locales', async ({page}) => {
   const requests = await open(page);
-  await page.getByRole('button',{name:'Open recipes'}).press('Enter');
   const panel = page.getByRole('region',{name:'Recipes'});
+  await panel.getByLabel('Search recipes').fill('pasta');
+  await expect(panel.getByRole('button',{name:'View Synthetic pasta'})).toBeVisible();
   await panel.getByRole('button',{name:'View Synthetic pasta'}).press('Enter');
   await expect(panel.getByText('Cook 10 minutes.')).toBeVisible();
   await panel.getByLabel('Recipe view').selectOption('concise');
@@ -56,20 +57,20 @@ test('recipes show keyboard-accessible views, scaling and saved preference in bo
   await panel.getByLabel('Version', {exact:true}).fill('1');
   await panel.getByRole('button',{name:'Load version'}).press('Enter');
   await expect(panel.getByRole('button',{name:'Edit recipe'})).toBeDisabled();
+  await page.locator('header summary').click();
   await page.locator('header').getByLabel('Language').selectOption('sk');
   await expect(page.getByRole('heading',{name:'Recepty'})).toBeVisible();
 });
 
 test('child sessions do not expose recipe management', async ({page}) => {
   const requests = await open(page,'CHILD');
-  await expect(page.getByRole('button',{name:'Open recipes'})).toHaveCount(0);
+  await expect(page.locator('a[href="/recipes"]')).toHaveCount(0);
   expect(requests.some(request=>request.path.startsWith('/api/recipes'))).toBe(false);
 });
 
 
 test('creates a recipe with an ingredient and cleared optional time by keyboard', async ({page}) => {
   await open(page);
-  await page.getByRole('button',{name:'Open recipes'}).press('Enter');
   const panel = page.getByRole('region',{name:'Recipes'});
   await expect(panel.getByRole('button',{name:'View Synthetic pasta'})).toBeVisible();
   await panel.getByRole('button',{name:'New recipe',exact:true}).press('Enter');

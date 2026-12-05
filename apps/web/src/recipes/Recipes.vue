@@ -11,6 +11,11 @@ const props = defineProps<{ locale: Locale }>();
 const t = computed(() => recipeMessages[props.locale]);
 const mealTypes = ref<MealType[]>([]);
 const entries = ref<Recipe[]>([]); const ingredients = ref<Ingredient[]>([]); const imports = ref<ImportReview[]>([]);
+const recipeQuery = ref('');
+const filteredEntries = computed(() => {
+  const query = recipeQuery.value.trim().toLocaleLowerCase(props.locale);
+  return entries.value.filter(item => !query || [item.data.title, item.data.translations?.[props.locale]?.title, item.data.cuisine].some(value => value?.toLocaleLowerCase(props.locale).includes(query)));
+});
 const selected = ref<Recipe>(); const scaled = ref<RecipeData>(); const editing = ref(false); const review = ref<ImportReview>();
 const busy = ref(false); const feedback = ref<'saved' | 'defaultSaved' | 'error' | 'versionConflict' | 'fileTooLarge'>();
 const defaultView = ref<View>('detailed'); const view = ref<View>('detailed'); const portions = ref('');
@@ -101,14 +106,14 @@ void load();
 </script>
 
 <template>
-  <section id="recipes-panel" class="household-panel" aria-labelledby="recipes-title" :aria-busy="busy">
+  <section id="recipes-panel" class="household-panel food-workspace" aria-labelledby="recipes-title" :aria-busy="busy">
     <h2 id="recipes-title">{{ t.title }}</h2>
     <p v-if="busy" role="status">{{ t.loading }}</p>
     <p v-if="feedback === 'saved' || feedback === 'defaultSaved'" role="status">{{ t[feedback] }}</p>
     <p v-else-if="feedback" class="error" role="alert">{{ t[feedback] }}</p>
-    <button type="button" :disabled="busy" @click="startEdit()">{{ t.create }}</button><div class="household-actions"><button type="button" @click="exportCollection('json', false)">{{ t.exportRecipes }} · JSON</button><button type="button" @click="exportCollection('markdown', false)">{{ t.exportRecipes }} · Markdown</button><button type="button" @click="exportCollection('json', true)">{{ t.exportIngredients }} · JSON</button><button type="button" @click="exportCollection('markdown', true)">{{ t.exportIngredients }} · Markdown</button></div>
-    <p v-if="!entries.length">{{ t.empty }}</p>
-    <ul class="household-list"><li v-for="item in entries" :key="item.id"><span>{{ item.data.title }} · {{ t[item.state] }} · {{ t.version }} {{ item.version }}</span><button type="button" :aria-label="`${t.details} ${item.data.title}`" @click="select(item)">{{ t.details }}</button></li></ul>
+    <div class="recipe-toolbar"><label>{{ props.locale === 'sk' ? 'Hľadať recepty' : 'Search recipes' }}<input v-model="recipeQuery" type="search"></label><button class="household-primary" type="button" :disabled="busy" @click="startEdit()">{{ t.create }}</button><div class="household-actions"><button type="button" @click="exportCollection('json', false)">{{ t.exportRecipes }} · JSON</button><button type="button" @click="exportCollection('markdown', false)">{{ t.exportRecipes }} · Markdown</button><button type="button" @click="exportCollection('json', true)">{{ t.exportIngredients }} · JSON</button><button type="button" @click="exportCollection('markdown', true)">{{ t.exportIngredients }} · Markdown</button></div>
+    </div><p v-if="!filteredEntries.length">{{ t.empty }}</p>
+    <ul class="household-list"><li v-for="item in filteredEntries" :key="item.id"><div><strong>{{ item.data.title }}</strong><span>{{ t[item.state] }} · {{ t.version }} {{ item.version }}</span></div><button type="button" :aria-label="`${t.details} ${item.data.title}`" @click="select(item)">{{ t.details }}</button></li></ul>
     <form v-if="editing" class="household-form" @submit.prevent="save">
       <h3>{{ selected ? t.edit : t.create }}</h3><p v-if="review">{{ t.importReviewHelp }}</p>
       <label>{{ t.name }}<input ref="titleInput" v-model.trim="draft.title" required maxlength="200"></label>
@@ -127,7 +132,7 @@ void load();
       <details><summary>{{ t.translations }}</summary><label>{{ t.englishTitle }}<input v-model="translationEn.title"></label><label>{{ t.englishDetailed }}<textarea v-model="translationEn.instructions.detailed"></textarea></label><label>{{ t.englishConcise }}<textarea v-model="translationEn.instructions.concise"></textarea></label><label>{{ t.slovakTitle }}<input v-model="translationSk.title"></label><label>{{ t.slovakDetailed }}<textarea v-model="translationSk.instructions.detailed"></textarea></label><label>{{ t.slovakConcise }}<textarea v-model="translationSk.instructions.concise"></textarea></label></details>
       <div class="household-actions"><button type="submit" :disabled="busy">{{ review ? t.acceptImport : t.save }}</button><button type="button" @click="editing = false; review = undefined">{{ t.cancel }}</button></div>
     </form>
-    <section v-if="selected && !editing" aria-labelledby="recipe-detail-title"><h3 id="recipe-detail-title">{{ localized?.title }}</h3><p>{{ t.state }}: {{ t[selected.state] }} · {{ t.version }} {{ selected.version }}</p><p>{{ selected.data.source }}</p><p v-if="selected.tested">{{ t.tested }}</p><label class="household-check"><input type="checkbox" :disabled="historical || busy" :checked="selected.favourite" @change="setFlags({favourite: ($event.target as HTMLInputElement).checked})">{{ t.favourite }}</label><label class="household-check"><input type="checkbox" :disabled="historical || busy" :checked="selected.needsImprovement" @change="setFlags({needsImprovement: ($event.target as HTMLInputElement).checked})">{{ t.needsImprovement }}</label>
+    <section class="recipe-detail" v-if="selected && !editing" aria-labelledby="recipe-detail-title"><h3 id="recipe-detail-title">{{ localized?.title }}</h3><p>{{ t.state }}: {{ t[selected.state] }} · {{ t.version }} {{ selected.version }}</p><p>{{ selected.data.source }}</p><p v-if="selected.tested">{{ t.tested }}</p><label class="household-check"><input type="checkbox" :disabled="historical || busy" :checked="selected.favourite" @change="setFlags({favourite: ($event.target as HTMLInputElement).checked})">{{ t.favourite }}</label><label class="household-check"><input type="checkbox" :disabled="historical || busy" :checked="selected.needsImprovement" @change="setFlags({needsImprovement: ($event.target as HTMLInputElement).checked})">{{ t.needsImprovement }}</label>
       <div class="household-actions"><button type="button" :disabled="historical" @click="startEdit(selected)">{{ t.edit }}</button><button v-if="!historical && selected.state !== 'accepted'" type="button" @click="setState('accepted')">{{ t.accept }}</button><button v-if="!historical && selected.state !== 'archived'" type="button" @click="setState('archived')">{{ t.archive }}</button><button v-if="!historical && selected.state !== 'rejected'" type="button" @click="setState('rejected')">{{ t.reject }}</button><button v-if="!historical && selected.state !== 'draft'" type="button" @click="setState('draft')">{{ t.restore }}</button></div>
       <form class="household-form" @submit.prevent="loadVersion"><label>{{ t.version }}<input v-model.number="historyVersion" type="number" min="1" required></label><button type="submit">{{ t.loadVersion }}</button></form><div class="household-actions"><button type="button" :disabled="historical" @click="exportRecipe('json')">{{ t.exportJson }}</button><button type="button" :disabled="historical" @click="exportRecipe('markdown')">{{ t.exportMarkdown }}</button></div><form class="household-form" @submit.prevent="scale"><label>{{ t.scale }}<input v-model.trim="portions" pattern="[0-9]+([.,][0-9]{1,6})?" required inputmode="decimal"></label><button type="submit" :disabled="historical">{{ t.scaleButton }}</button></form>
       <ul><li v-for="(line,index) in detail?.ingredients" :key="index">{{ ingredientName(line.ingredientId) }} · {{ line.quantity }} {{ line.unit }}</li></ul>
@@ -139,3 +144,16 @@ void load();
     </section>
   </section>
 </template>
+
+<style scoped>
+.food-workspace { display: grid; gap: 1rem; }
+.food-workspace > h2 { margin: 0; }
+.recipe-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.recipe-toolbar > label { display: grid; gap: .25rem; flex: 1 1 16rem; }
+.recipe-toolbar .household-actions { flex-basis: 100%; }
+.food-workspace > .household-list { margin: 0; }
+.food-workspace > .household-form, .recipe-detail, .food-workspace > section { border-top: 1px solid var(--divider); padding-top: 1rem; }
+.recipe-detail > .household-form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.recipe-detail > .household-form label { display: grid; gap: .25rem; }
+.recipe-instructions { white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>

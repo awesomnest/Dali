@@ -124,3 +124,11 @@ async function save() {
     <p v-else-if="feedback" class="error" role="alert">{{ feedback === 'requestError' ? base.requestError : t[feedback] }}</p>
   </section>
 </template>
+
+<style scoped>
+.household-panel { min-width:0; }
+.household-form { padding:1rem; background:var(--canvas); border:1px solid var(--divider); border-radius:.5rem; }
+.household-list li { gap:1rem; }
+.household-list li span { color:var(--muted); font-size:.875rem; }
+.household-actions { flex-wrap:wrap; }
+</style>

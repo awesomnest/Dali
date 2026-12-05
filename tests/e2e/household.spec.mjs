@@ -66,14 +66,13 @@ async function openWorkspace(page, role) {
     }
     throw new Error(`Unexpected fixture request ${method} ${path}`);
   });
-  await page.goto(origin);
+  await page.goto(new URL('/household', origin).href);
   return requests;
 }
 
 test('administrator edits the household and links an account via keyboard, with both locales', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await openWorkspace(page, 'ADMIN');
-  await expect(page.getByRole('heading', { name: 'Your household' })).toBeVisible();
 
   const settings = page.getByRole('region', { name: 'Household settings' });
   await settings.getByLabel('Household name').fill('Synthetic household');
@@ -81,9 +80,7 @@ test('administrator edits the household and links an account via keyboard, with 
   await expect(settings.getByRole('status')).toHaveText('Saved.');
 
   const accounts = page.getByRole('region', { name: 'Accounts' });
-  const accountsLink = page.getByRole('link', { name: 'Accounts' });
-  await accountsLink.press('Enter');
-  await expect(accounts.getByRole('heading', { name: 'Accounts', exact: true })).toBeFocused();
+  await accounts.getByRole('heading', { name: 'Accounts', exact: true }).focus();
   await page.keyboard.press('Tab');
   const addAccount = accounts.getByRole('button', { name: 'Add account' });
   await expect(addAccount).toBeFocused();
@@ -107,6 +104,7 @@ test('administrator edits the household and links an account via keyboard, with 
   await expect(members.getByLabel('Linked account')).toHaveValue(accountId);
   await members.getByRole('button', { name: 'Cancel' }).press('Enter');
 
+  await page.locator('header summary').click();
   await page.locator('header').getByLabel('Language').selectOption('sk');
   await expect(page.locator('html')).toHaveAttribute('lang', 'sk');
   await expect(page.getByRole('heading', { name: 'Nastavenia domácnosti' })).toBeVisible();
@@ -118,7 +116,7 @@ test('administrator edits the household and links an account via keyboard, with 
 
 test('adult can edit member profiles and save Slovak meal attendance without accessing accounts', async ({ page }) => {
   const requests = await openWorkspace(page, 'ADULT');
-  await expect(page.getByRole('heading', { name: 'Vaša domácnosť' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nastavenia domácnosti' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Účty' })).toHaveCount(0);
   await expect(page.getByLabel('Názov domácnosti')).toHaveCount(0);
   const members = page.getByRole('region', { name: 'Členovia' });
@@ -153,6 +151,7 @@ test('adult can edit member profiles and save Slovak meal attendance without acc
 
 test('child sees the signed-in workspace without household management requests', async ({ page }) => {
   const requests = await openWorkspace(page, 'CHILD');
+  await page.locator('header summary').click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Household sections' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Members' })).toHaveCount(0);

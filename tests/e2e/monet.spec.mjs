@@ -16,17 +16,17 @@ async function open(page, role) {
     } });
     throw new Error(`Unexpected request: ${path}`);
   });
-  await page.goto(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/');
+  await page.goto(new URL('/monet', process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/').href);
   return requests;
 }
 
 test('admin reviews unavailable MONET capabilities in both languages by keyboard', async ({page}) => {
   const requests = await open(page, 'ADMIN');
-  await page.getByRole('button',{name:'Open MONET connection'}).press('Enter');
   const panel = page.getByRole('region',{name:'MONET connection'});
   await expect(panel.getByText('Service contract unavailable')).toBeVisible();
   await expect(panel.getByText('Purchase import: Unavailable')).toBeVisible();
   await expect(panel.getByText('Your DALI catalogue, inventory, and recipes remain available without MONET.')).toBeVisible();
+  await page.locator('header summary').click();
   await page.locator('header').getByLabel('Language').selectOption('sk');
   await expect(page.getByRole('region',{name:'Pripojenie MONET'}).getByText('Import nákupov: Nedostupné')).toBeVisible();
   expect(requests.filter(path=>path==='/api/monet/status')).toHaveLength(1);
@@ -59,8 +59,7 @@ test('admin configures MONET, grants consent, and sees revoked access in both lo
     if (path === '/api/monet/disconnect') { state = 'disconnected'; return route.fulfill({json:{ok:true}}); }
     throw new Error(`Unexpected request: ${path}`);
   });
-  await page.goto(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/');
-  await page.getByRole('button',{name:'Open MONET connection'}).press('Enter');
+  await page.goto(new URL('/monet', process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/').href);
   const panel = page.getByRole('region',{name:'MONET connection'});
   await panel.getByLabel('Allow MONET connection and food data access').check();
   await panel.getByRole('button',{name:'Save permission'}).press('Enter');
@@ -81,6 +80,7 @@ test('admin configures MONET, grants consent, and sees revoked access in both lo
   await expect(panel.getByText('Sync completed.')).toBeVisible();
   await panel.getByRole('button',{name:'Test connection'}).press('Enter');
   await expect(panel.getByText('Access revoked')).toBeVisible();
+  await page.locator('header summary').click();
   await page.locator('header').getByLabel('Language').selectOption('sk');
   await expect(page.getByRole('button',{name:'Odpojiť'})).toBeVisible();
   await expect(page.getByRole('region',{name:'Pripojenie MONET'}).getByRole('heading',{name:'Automatická synchronizácia'})).toBeVisible();
@@ -112,8 +112,7 @@ test('admin syncs and confirms a catalogue mapping with keyboard', async ({page}
     if (path === `/api/monet/catalogue/${productId}/confirm`) return route.fulfill({json:{ok:true}});
     throw new Error(`Unexpected request: ${path}`);
   });
-  await page.goto(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/');
-  await page.getByRole('button',{name:'Open MONET connection'}).press('Enter');
+  await page.goto(new URL('/monet', process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/').href);
   const panel = page.getByRole('region',{name:'MONET connection'});
   await panel.getByRole('button',{name:'Sync catalogue'}).press('Enter');
   await expect(panel.getByRole('heading',{name:'Review catalogue mappings'})).toBeVisible();
@@ -124,6 +123,7 @@ test('admin syncs and confirms a catalogue mapping with keyboard', async ({page}
   await pasta.getByLabel('Ingredient').selectOption(ingredientId);
   await pasta.getByRole('button',{name:'Confirm mapping'}).press('Enter');
   await expect(panel.getByText('Mapping confirmed.')).toBeVisible();
+  await page.locator('header summary').click();
   await page.locator('header').getByLabel('Language').selectOption('sk');
   await expect(page.getByRole('heading',{name:'Skontrolovať priradenia katalógu'})).toBeVisible();
   expect(writes.filter(write=>write.path==='/api/monet/catalogue/sync')).toHaveLength(2);
@@ -148,8 +148,7 @@ test('admin explicitly links a reviewed local purchase', async ({page}) => {
     if(path===`/api/monet/review/${lineId}/link`) {body=request.postDataJSON();expect(request.headers()['x-csrf-token']).toBe('test-token');linked=true;return route.fulfill({json:{ok:true}});}
     throw new Error(`Unexpected request: ${path}`);
   });
-  await page.goto(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/');
-  await page.getByRole('button',{name:'Open MONET connection'}).press('Enter');
+  await page.goto(new URL('/monet', process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/').href);
   const panel=page.getByRole('region',{name:'MONET connection'});
   await panel.getByRole('button',{name:'Review purchases'}).press('Enter');
   await panel.getByRole('button',{name:'Find local purchases'}).press('Enter');

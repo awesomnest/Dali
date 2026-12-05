@@ -24,13 +24,12 @@ async function open(page, role) {
     if (['/api/catalogue/products', '/api/catalogue/variants', '/api/catalogue/candidates'].includes(path)) return route.fulfill({ json: [] });
     throw new Error(`Unexpected request ${path}`);
   });
-  await page.goto(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/');
+  await page.goto(new URL('/catalogue', process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/').href);
   return requests;
 }
 
 test('catalogue keyboard navigation, bilingual search and approximate corrections', async ({ page }) => {
   await open(page, 'ADMIN');
-  await page.getByRole('button', { name: 'Open catalogue' }).press('Enter');
   const panel = page.getByRole('region', { name: 'Food catalogue' });
   await panel.getByLabel('Search ingredients').fill('cestoviny');
   await panel.getByRole('button', { name: 'Search', exact: true }).press('Enter');
@@ -40,6 +39,7 @@ test('catalogue keyboard navigation, bilingual search and approximate correction
   await expect(panel.getByLabel('English name')).toBeFocused();
   await panel.getByLabel('Piece weight (g)', { exact: true }).fill('60');
   await panel.getByLabel('Uncertainty · Piece weight (g)').fill('3 g');
+  await page.locator('header summary').click();
   await page.locator('header').getByLabel('Language').selectOption('sk');
   await expect(page.getByRole('heading', { name: 'Katalóg potravín' })).toBeVisible();
   const slovakPanel = page.getByRole('region', { name: 'Katalóg potravín' });
@@ -50,6 +50,6 @@ test('catalogue keyboard navigation, bilingual search and approximate correction
 
 test('child sessions do not expose catalogue controls or load catalogue data', async ({ page }) => {
   const requests = await open(page, 'CHILD');
-  await expect(page.getByRole('button', { name: 'Open catalogue' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Food catalogue' })).toHaveCount(0);
   expect(requests.some(path => path.startsWith('/api/catalogue'))).toBe(false);
 });

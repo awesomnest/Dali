@@ -26,12 +26,12 @@ async function open(page,role='ADULT') {
     if(path===`/api/plans/${planId}/approve`)return route.fulfill({status:409,json:{message:'conflict'}});
     throw new Error(`Unexpected ${method} ${path}`);
   });
-  await page.goto(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/');return calls;
+  await page.goto(new URL('/plan', process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/').toString());return calls;
 }
 
 test('adults edit and reorder a flexible plan, comment, and see approval conflicts in both locales',async({page})=>{
   const calls=await open(page);
-  await page.getByRole('button',{name:'Open meal planner'}).press('Enter');
+
   const panel=page.getByRole('region',{name:'Meal planner',exact:true}).first();
   await panel.getByRole('button',{name:/View plan:/}).press('Enter');
   await expect(panel.getByText('A flexible option is not a confirmed meal until marked used.')).toBeVisible();
@@ -64,20 +64,20 @@ test('adults edit and reorder a flexible plan, comment, and see approval conflic
   expect(save.body.data.meals.map(m=>m.id)).toEqual([mealIds[1],mealIds[0]]);expect(save.body.data.meals[0].date).toBeNull();
   await panel.getByLabel('Add a comment').fill('Please check portions');await panel.getByRole('button',{name:'Post comment'}).press('Enter');await expect(panel.getByText(/Please check portions/)).toBeVisible();
   await panel.getByRole('button',{name:'Approve this revision'}).press('Enter');await expect(panel.getByRole('alert')).toContainText('Reload and review');
-  await page.locator('header').getByLabel('Language').selectOption('sk');await expect(page.getByRole('heading',{name:'Plánovanie jedál'})).toBeVisible();
+  await page.locator('header summary').click();await page.locator('header').getByLabel('Language').selectOption('sk');await expect(page.getByRole('heading',{name:'Plánovanie jedál',level:2})).toBeVisible();
 });
 
-test('child sessions do not expose or request plans',async({page})=>{const calls=await open(page,'CHILD');await expect(page.getByRole('button',{name:'Open meal planner'})).toHaveCount(0);expect(calls.some(c=>c.path.startsWith('/api/plans'))).toBe(false);});
+test('child sessions do not expose or request plans',async({page})=>{const calls=await open(page,'CHILD');await expect(page.getByRole('region',{name:'Meal planner',exact:true})).toHaveCount(0);await expect(page.getByRole('link',{name:'Plan',exact:true})).toHaveCount(0);expect(calls.some(c=>c.path.startsWith('/api/plans'))).toBe(false);});
 
 
 test('purchase recurrence confirmation is editable by keyboard in both locales',async({page})=>{
- const calls=await open(page);await page.getByRole('button',{name:'Open meal planner'}).press('Enter');
+ const calls=await open(page);
  const panel=page.getByRole('region',{name:'Meal planner',exact:true}).first();await panel.getByRole('button',{name:/View plan:/}).press('Enter');
  await panel.getByRole('button',{name:'Add recurrence'}).press('Enter');await panel.getByLabel('Recurring item').selectOption('purchase');
  await panel.getByLabel('Recipe or product ID').selectOption({label:'Milk · Synthetic'});await panel.getByLabel('Tuesday').last().check();
  await panel.getByLabel('Purchase confirmation').selectOption('optional');await panel.getByRole('button',{name:'Save plan'}).press('Enter');
  await expect(panel.getByText('Plan saved.')).toBeVisible();const save=calls.find(c=>c.method==='PUT'&&c.path===`/api/plans/${planId}`);
  expect(save.body.data.recurrences[0].confirmation).toBe('optional');
- await page.locator('header').getByLabel('Language').selectOption('sk');await expect(page.getByLabel('Potvrdenie nákupu')).toHaveValue('optional');
+ await page.locator('header summary').click();await page.locator('header').getByLabel('Language').selectOption('sk');await expect(page.getByLabel('Potvrdenie nákupu')).toHaveValue('optional');
  await expect(page.getByText('Voliteľný nákup možno vynechať. Zásoby sa zmenia až po potvrdení skutočného nákupu.')).toBeVisible();
 });

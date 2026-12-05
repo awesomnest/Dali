@@ -37,14 +37,14 @@ async function open(page, role) {
     }
     throw new Error(`Unexpected request ${path}`);
   });
-  await page.goto(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/');
+  await page.goto(new URL('/inventory', process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080/').href);
   return requests;
 }
 
 test('inventory exposes uncertainty, batch history and keyboard stock entry in both languages', async ({ page }) => {
   await open(page, 'ADULT');
-  await page.getByRole('button', { name: 'Open inventory' }).press('Enter');
   let panel = page.getByRole('region', { name: 'Inventory' });
+  await panel.getByLabel('Search stock').fill('pasta');
   await expect(panel.getByText('Pantry · 10.000000 g · Reserved 2.000000 · Available 8.000000')).toBeVisible();
   await expect(panel.getByText('Confidence: Estimated · Quantity is uncertain · scale ± 1 g')).toBeVisible();
   await expect(panel.getByText(/Storage safety cannot be verified/)).toBeVisible();
@@ -67,6 +67,7 @@ test('inventory exposes uncertainty, batch history and keyboard stock entry in b
   await panel.getByLabel('Source', { exact: true }).first().fill('manual');
   await panel.getByRole('button', { name: 'Save', exact: true }).first().press('Enter');
   await expect(panel.getByRole('status')).toHaveText('Saved.');
+  await page.locator('header summary').click();
   await page.locator('header').getByLabel('Language').selectOption('sk');
   panel = page.getByRole('region', { name: 'Zásoby' });
   await expect(panel.getByText(/Množstvo je neisté/)).toBeVisible();
@@ -75,6 +76,6 @@ test('inventory exposes uncertainty, batch history and keyboard stock entry in b
 
 test('children do not see or request inventory management', async ({ page }) => {
   const requests = await open(page, 'CHILD');
-  await expect(page.getByRole('button', { name: 'Open inventory' })).toHaveCount(0);
+  await expect(page.locator('a[href="/inventory"]')).toHaveCount(0);
   expect(requests.some(request => request.path.startsWith('/api/inventory'))).toBe(false);
 });

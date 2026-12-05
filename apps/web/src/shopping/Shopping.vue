@@ -53,11 +53,11 @@ void load();
 </script>
 
 <template>
- <section id="shopping-panel" class="household-panel" :aria-label="t.title">
+ <section id="shopping-panel" class="household-panel shopping-workspace" :aria-label="t.title">
   <h2>{{ t.title }}</h2><p v-if="loading" role="status">{{ t.loading }}</p><p v-if="feedback" :role="feedback==='error'||feedback==='conflict'?'alert':'status'">{{ t[feedback] }}</p>
   <template v-if="!loading">
    <section aria-labelledby="shopping-lists-title"><h3 id="shopping-lists-title">{{ t.lists }}</h3>
-    <p v-if="!lists.length">{{ t.noLists }}</p><ul><li v-for="list in lists" :key="list.id"><button type="button" @click="open(list)">{{ t.select }} {{ list.id.slice(0,8) }}</button> · {{ t.revision }} {{ list.revision }}</li></ul>
+    <p v-if="!lists.length">{{ t.noLists }}</p><ul class="shopping-lists"><li v-for="list in lists" :key="list.id"><button type="button" @click="open(list)">{{ t.select }} {{ list.id.slice(0,8) }}</button> · {{ t.revision }} {{ list.revision }}</li></ul>
     <form class="household-form" @submit.prevent="create"><label>{{ t.plan }} <select v-model="sourcePlanId" :disabled="!!selected"><option :value="null">{{ t.standalone }}</option><option v-for="plan in planList.filter(p=>p.approvedRevision===p.revision)" :key="plan.id" :value="plan.id">{{ plan.data.startDate }} – {{ plan.data.endDate }}</option></select></label>
      <button v-if="selected" type="button" @click="selected=undefined;draft=[];sourcePlanId=null;usage={}">{{ t.newList }}</button>
      <fieldset v-if="!selected&&sourcePlanId"><legend>{{ t.flexible }}</legend><p>{{ t.usageHint }}</p><label v-for="meal in flexibleMeals" :key="meal.id">{{ recipeName(meal.recipeId) }} · {{ t.portions }} <input v-model="usage[meal.id]" inputmode="decimal" :placeholder="meal.portions"></label><p v-if="!flexibleMeals.length">{{ t.noFlexible }}</p></fieldset>
@@ -70,7 +70,7 @@ void load();
     <fieldset v-if="selected.sourcePlanId"><legend>{{ t.flexible }}</legend><p>{{ t.usageHint }}</p><label v-for="meal in flexibleMeals" :key="meal.id">{{ recipeName(meal.recipeId) }} · {{ t.portions }} <input v-model="usage[meal.id]" inputmode="decimal" :placeholder="meal.portions"></label><p v-if="!flexibleMeals.length">{{ t.noFlexible }}</p></fieldset>
     <button type="button" :disabled="busy||dirty||!selected.sourcePlanId" @click="recalculate">{{ t.recalculate }}</button><p v-if="dirty" role="status">{{ t.dirty }}</p>
     <form class="household-form" @submit.prevent="save"><h3>{{ t.items }}</h3><p v-if="!draft.length">{{ t.empty }}</p>
-     <fieldset v-for="(item,index) in draft" :key="item.id"><legend>{{ t.items }} {{ index+1 }}</legend>
+     <fieldset v-for="(item,index) in draft" :key="item.id" class="shopping-item"><legend>{{ t.items }} {{ index+1 }}</legend>
       <p v-for="recurrence in item.recurrences??[]" :key="`${recurrence.ruleId}-${recurrence.date}`">{{ t.recurring }} · {{ recurrence.date }} · {{ recurrence.confirmation==='optional'?t.confirmationOptional:t.confirmationRequired }}</p>
       <p v-if="item.unavailable" role="status">{{ t.previouslyUnavailable }}</p>
       <p>{{ t.source }}: {{ item.source==='manual'?t.manual:t.generated }}<span v-if="item.generatedQuantity!==null"> · {{ t.generatedQuantity }}: {{ item.generatedQuantity }} {{ item.unit }}</span><span v-if="categoryName(item.ingredientId)"> · {{ t.category }}: {{ categoryName(item.ingredientId) }}</span></p>
@@ -83,16 +83,16 @@ void load();
       <label>{{ t.variant }} <select v-model="item.variantId" @change="item.overridden=true"><option :value="null">{{ t.noVariant }}</option><option v-for="variant in variants.filter(v=>v.ingredientId===item.ingredientId && v.mappingStatus==='confirmed' && (!item.productId||v.productId===item.productId))" :key="variant.id" :value="variant.id">{{ variant.packageQuantity }} {{ variant.packageUnit }}</option></select></label>
       <label><input v-model="item.checked" type="checkbox"> {{ t.checked }}</label><label v-if="item.source==='generated'"><input v-model="item.overridden" type="checkbox"> {{ t.override }}</label>
       <button type="button" @click="draft.splice(index,1)">{{ t.remove }} {{ index+1 }}</button>
-     </fieldset><p v-if="!ingredients.length||!locations.length">{{ t.addFirst }}</p><button type="button" :disabled="!ingredients.length||!locations.length" @click="addItem">{{ t.add }}</button><button type="submit" :disabled="busy||!dirty">{{ t.save }}</button><button type="button" :disabled="!dirty" @click="open(selected)">{{ t.cancel }}</button>
+     </fieldset><p v-if="!ingredients.length||!locations.length">{{ t.addFirst }}</p><button type="button" :disabled="!ingredients.length||!locations.length" @click="addItem">{{ t.add }}</button><button class="household-primary" type="submit" :disabled="busy||!dirty">{{ t.save }}</button><button type="button" :disabled="!dirty" @click="open(selected)">{{ t.cancel }}</button>
     </form>
     <form class="household-form" @submit.prevent="confirm"><h3>{{ t.actual }}</h3><p>{{ t.actualHint }}</p>
-     <fieldset v-for="(item,index) in actual" :key="`${item.itemId??'new'}-${index}`"><legend>{{ t.items }} {{ index+1 }}</legend>
+     <fieldset v-for="(item,index) in actual" :key="`${item.itemId??'new'}-${index}`" class="shopping-item"><legend>{{ t.items }} {{ index+1 }}</legend>
       <label>{{ t.ingredient }} <select v-model="item.ingredientId" @change="actualIngredient(item)"><option v-for="ingredient in ingredients" :key="ingredient.id" :value="ingredient.id">{{ itemName(ingredient.id) }}</option></select></label>
       <label>{{ t.actualQuantity }} <input v-model="item.quantity" inputmode="decimal" required></label><label>{{ t.unit }} <input v-model="item.unit" required></label>
       <label>{{ t.location }} <select v-model="item.location" required><option v-for="location in locations" :key="location.name" :value="location.name">{{ location.name }}</option></select></label>
       <label>{{ t.variant }} <select v-model="item.variantId"><option :value="null">{{ t.noVariant }}</option><option v-for="variant in variants.filter(v=>v.ingredientId===item.ingredientId&&v.mappingStatus==='confirmed')" :key="variant.id" :value="variant.id">{{ variant.packageQuantity }} {{ variant.packageUnit }}</option></select></label>
       <label><input v-model="item.unavailable" type="checkbox"> {{ t.unavailable }}</label><button v-if="item.itemId===null" type="button" @click="actual.splice(index,1)">{{ t.remove }}</button>
-     </fieldset><button type="button" :disabled="!ingredients.length||!locations.length" @click="addUnexpected">{{ t.unexpected }}</button><button type="submit" :disabled="busy||dirty||!actual.length||!!pendingConfirm">{{ t.confirm }}</button><button v-if="pendingConfirm" type="button" :disabled="busy" @click="retry">{{ t.retry }}</button><button v-if="pendingConfirm" type="button" :disabled="busy" @click="pendingConfirm=undefined">{{ t.discardPending }}</button>
+     </fieldset><button type="button" :disabled="!ingredients.length||!locations.length" @click="addUnexpected">{{ t.unexpected }}</button><button class="household-primary" type="submit" :disabled="busy||dirty||!actual.length||!!pendingConfirm">{{ t.confirm }}</button><button v-if="pendingConfirm" type="button" :disabled="busy" @click="retry">{{ t.retry }}</button><button v-if="pendingConfirm" type="button" :disabled="busy" @click="pendingConfirm=undefined">{{ t.discardPending }}</button>
     </form>
    </template>
    <section aria-labelledby="stock-exceptions-title"><h3 id="stock-exceptions-title">{{ t.exceptions }}</h3><label><input v-model="includeDeferred" type="checkbox" @change="loadExceptions"> {{ t.showDeferred }}</label><p v-if="!exceptions.length">{{ t.noExceptions }}</p>
@@ -110,3 +110,18 @@ void load();
   </template>
  </section>
 </template>
+
+<style scoped>
+.shopping-workspace { display:grid; gap:1.25rem; }
+.shopping-workspace > section { border-top:1px solid var(--divider); padding-top:1.25rem; }
+.shopping-lists { list-style:none; padding:0; display:grid; gap:.4rem; }
+.shopping-lists li { display:flex; gap:.75rem; align-items:center; padding:.45rem; border:1px solid var(--divider); border-radius:.5rem; }
+.shopping-item { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 13rem),1fr)); gap:.8rem; padding:1rem; background:var(--canvas); }
+.shopping-item > p { grid-column:1 / -1; margin:0; }
+.shopping-item > label { display:grid; gap:.25rem; align-content:start; }
+.shopping-item > label:has(input[type=checkbox]) { display:flex; align-items:center; min-height:44px; }
+.shopping-item > label input[type=checkbox] { width:1.15rem; height:1.15rem; accent-color:var(--accent); }
+.shopping-item > button { justify-self:start; align-self:end; }
+.shopping-workspace > h2 { margin:0; }
+@media (max-width: 600px) { .shopping-item { grid-template-columns:1fr; } }
+</style>
